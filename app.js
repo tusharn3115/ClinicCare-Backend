@@ -15,10 +15,10 @@ app.get("/", (req, res) => {
 
 
 // Routes import
-// import userRouter from "./routes/User.router.js";
+import adminRouter from "./routes/Admin.router.js";
 
 
 // Routes declaration
-// app.use("/api/v1/user", userRouter);
+app.use("/api/v1/admin", adminRouter);
 
 export { app };

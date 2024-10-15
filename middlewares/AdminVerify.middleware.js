@@ -1,8 +1,8 @@
 import jwt from "jsonwebtoken";
-import { User } from "../models/User.model.js";
+import Admin from "../models/Admin.model.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 
-export const AdminVerify = asyncHandler(async (req, res, next) => {
+export const AdminVerifyMiddleware = asyncHandler(async (req, res, next) => {
   try {
     const token = req.cookies?.accessToken || req.header("Authorization")?.replace("Bearer ", "");
 
@@ -11,7 +11,7 @@ export const AdminVerify = asyncHandler(async (req, res, next) => {
     }
 
     const decodedToken = jwt.verify(token, process.env.JWT_SECRET);
-    const user = await User.findById(decodedToken?.id).select("-password");
+    const user = await Admin.findById(decodedToken?.id).select("-password");
 
     if (!user) {
       return res.status(401).json({ error: "Unauthorized request: User not found" });
