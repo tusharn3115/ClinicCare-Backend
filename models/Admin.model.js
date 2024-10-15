@@ -1,0 +1,89 @@
+import mongoose from 'mongoose';
+import bcrypt from 'bcrypt';
+import crypto from 'crypto'; 
+
+
+const adminSchema = new mongoose.Schema({
+  name: {
+    type: String,
+    required: true,
+    trim: true
+  },
+  email: {
+    type: String,
+    required: true,
+    unique: true,
+    lowercase: true,
+    trim: true
+  },
+  password: {
+    type: String,
+    required: true,
+    minlength: 6
+  },
+  isSuperAdmin: {
+    type: Boolean,
+    default: false
+  },
+  permission: {
+    type: [String],
+    enum: ['all', 'read', 'update', 'create', 'delete'],
+    default: ['read']
+  },
+  lastLogin: {
+    type: Date,
+    default: null
+  },
+  activeDevice: {
+    type: Number, 
+    default: 0
+  },
+  lastActiveAt: {
+    type: Date,
+    default: null
+  },
+  otp: {
+    type: String,
+    default: null
+  },
+  expiredOtpAt: {
+    type: Date,
+    default: null
+  }
+}, {
+  timestamps: true
+});
+
+
+adminSchema.pre('save', async function(next) {
+  if (!this.isModified('password')) return next();
+  try {
+    const salt = await bcrypt.genSalt(10);
+    this.password = await bcrypt.hash(this.password, salt);
+    next();
+  } catch (err) {
+    next(err);
+  }
+});
+
+
+adminSchema.methods.comparePassword = async function(candidatePassword) {
+  return await bcrypt.compare(candidatePassword, this.password);
+};
+
+
+adminSchema.methods.generateOtp = function() {
+  this.otp = crypto.randomBytes(3).toString('hex');
+  this.expiredOtpAt = new Date(Date.now() + 15 * 60 * 1000); 
+};
+
+
+adminSchema.methods.verifyOtp = function(otp) {
+  const now = new Date();
+  return otp === this.otp && now < this.expiredOtpAt;
+};
+
+
+const Admin = mongoose.model('Admin', adminSchema);
+
+export default Admin;
