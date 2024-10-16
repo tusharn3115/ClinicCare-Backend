@@ -2,7 +2,7 @@ import { adminLoginOtpSendTemplate } from "../utils/EmailTemplate/OtpTemplateThe
 import { sendEmail } from "../utils/SendEmail.js";
 
 // create admin account
-const sendOtpEmail = async (admin) => {
+export const sendOtpEmail = async (admin) => {
   const emailContent = adminLoginOtpSendTemplate(admin.otp, admin.email);
   await sendEmail(admin.email, "Admin Verification OTP - Clinic Care", emailContent);
 };
