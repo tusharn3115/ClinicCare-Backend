@@ -46,3 +46,14 @@ export const adminOtpVerificationValidation = [
     .isNumeric()
     .withMessage("OTP must contain only digits."),
 ];
+
+export const adminOtpResendOtpValidation = [
+  body("email")
+    .isEmail()
+    .withMessage("Must be a valid email address.")
+    .matches(/@gmail\.com$/)
+    .withMessage("Only Gmail accounts are allowed.")
+    .normalizeEmail(),
+
+ 
+];

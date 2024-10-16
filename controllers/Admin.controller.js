@@ -86,3 +86,45 @@ export const verifyAdminAccountOtpApi = async (req, res) => {
     return res.status(500).json({ success: false, message: "Server error.", error: error.message });
   }
 };
+
+
+
+// resend otp for account verification
+export const resendOtpAdminCreateApi = async (req, res) => {
+  const { email } = req.body;
+
+  try {
+    const admin = await Admin.findOne({ email });
+
+    if (!admin) {
+      return res.status(404).json({
+        success: false,
+        message: "Admin not found.",
+      });
+    }
+
+  
+    if (admin.isVerified) {
+      return handleVerifiedAdmin(res);  
+    }
+
+    const now = new Date();
+    const timeRemaining = admin.expiredOtpAt - now;
+
+    if (timeRemaining > 0) {
+      const minutesRemaining = Math.ceil(timeRemaining / (60 * 1000));
+      return res.status(400).json({
+        success: false,
+        message: `OTP was recently sent. Please wait ${minutesRemaining} minute(s) before requesting a new OTP.`,
+      });
+    }
+
+    return handleOtpGenerationAdmin(admin, res, true);
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Server error.",
+      error: error.message,
+    });
+  }
+};
