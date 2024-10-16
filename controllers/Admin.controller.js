@@ -69,8 +69,10 @@ export const verifyAdminAccountOtpApi = async (req, res) => {
       });
     }
 
+    if (admin.permission == "all") {
+      admin.isSuperAdmin = true;
+    }
     admin.isVerified = true;
-    admin.isSuperAdmin = true;
     admin.otp = null;
     admin.expiredOtpAt = null;
 
