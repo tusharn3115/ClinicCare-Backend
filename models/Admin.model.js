@@ -79,6 +79,7 @@ adminSchema.pre("save", async function (next) {
 });
 
 adminSchema.methods.comparePassword = async function (candidatePassword) {
+
   return await bcrypt.compare(candidatePassword, this.password);
 };
 

@@ -137,3 +137,71 @@ export const forgotPasswordOtpTemplate = (otp, email) => {
         </html>
       `;
 };
+
+export const passwordChangeConfirmationTemplate = (email) => {
+  return `
+        <!DOCTYPE html>
+        <html>
+          <head>
+            <style>
+              body {
+                font-family: Arial, sans-serif;
+                background-color: #f4f7fa;
+                margin: 0;
+                padding: 0;
+              }
+              .container {
+                background-color: #ffffff;
+                margin: 0 auto;
+                padding: 40px 20px;
+                border-radius: 8px;
+                box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+                max-width: 600px;
+                text-align: center;
+              }
+              h1 {
+                color: #333333;
+                font-size: 28px;
+                margin-bottom: 20px;
+                font-weight: bold;
+              }
+              p {
+                color: #666666;
+                font-size: 16px;
+                margin-bottom: 20px;
+              }
+              .success {
+                font-size: 24px;
+                color: #28a745;
+                font-weight: bold;
+                margin: 20px 0;
+              }
+              .footer {
+                margin-top: 20px;
+                font-size: 14px;
+                color: #aaaaaa;
+              }
+              .footer a {
+                color: #0062cc;
+                text-decoration: none;
+              }
+              .footer a:hover {
+                text-decoration: underline;
+              }
+              .logo {
+                margin: 20px 0;
+              }
+            </style>
+          </head>
+          <body>
+            <div class="container">
+              <h1>Password Changed Successfully!</h1>
+              <p>Your password has been reset successfully.</p>
+              <div class="success">Success!</div>
+              <p>If you did not initiate this change, please contact our support team immediately.</p>
+              <p class="footer">This email is meant for ${email}</p>
+            </div>
+          </body>
+        </html>
+      `;
+};
