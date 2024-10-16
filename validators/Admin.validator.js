@@ -30,3 +30,19 @@ export const adminRegisterValidation = [
     .isIn(["all", "read", "update", "create", "delete"])
     .withMessage("Invalid permission. Allowed values are: all, read, update, create, delete."),
 ];
+
+
+export const adminOtpVerificationValidation = [
+  body("email")
+    .isEmail()
+    .withMessage("Must be a valid email address.")
+    .matches(/@gmail\.com$/)
+    .withMessage("Only Gmail accounts are allowed.")
+    .normalizeEmail(),
+
+  body("otp")
+    .isLength({ min: 6, max: 6 })
+    .withMessage("OTP must be exactly 6 digits long.")
+    .isNumeric()
+    .withMessage("OTP must contain only digits."),
+];
