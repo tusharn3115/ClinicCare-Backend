@@ -168,7 +168,7 @@ export const LoginApi = async (req, res) => {
       if (!admin.otp) {
         return res.status(400).json({
           success: false,
-          message: "Please request new otp to login your account",
+          message: "Please request a new OTP to log in to your account.",
         });
       }
       // Check if OTP has expired
