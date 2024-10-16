@@ -12,12 +12,26 @@ export const createAdminAccountApi = async (req, res) => {
     const existingAdmin = await Admin.findOne({ $or: [{ email }, { mobile }] });
 
     if (existingAdmin) {
-      return res.status(400).json({
-        success: false,
-        message: "Admin with this email or mobile number already exists.",
-      });
+      if (existingAdmin.isVerified) {
+        return res.status(400).json({
+          success: false,
+          message: "Admin with this email or mobile number already exists and is verified.",
+        });
+      } else {
+        existingAdmin.generateOtp();
+        await existingAdmin.save();
+
+        const emailContent = adminLoginOtpSendTemplate(existingAdmin.otp, existingAdmin.email);
+        await sendEmail(existingAdmin.email, "Admin Verification OTP - Clinic Care", emailContent);
+
+        return res.status(200).json({
+          message: "Admin account already exists but is not verified. A new OTP has been sent.",
+          success: true,
+        });
+      }
     }
 
+    // If no existing admin, create a new admin account
     const newAdmin = new Admin({
       name,
       email,
@@ -29,7 +43,7 @@ export const createAdminAccountApi = async (req, res) => {
     newAdmin.generateOtp();
     await newAdmin.save();
 
-    const emailContent = adminLoginOtpSendTemplate(newAdmin.otp, email);
+    const emailContent = adminLoginOtpSendTemplate(newAdmin.otp, newAdmin.email);
     await sendEmail(newAdmin.email, "Admin Verification OTP - Clinic Care", emailContent);
 
     return res.status(201).json({
