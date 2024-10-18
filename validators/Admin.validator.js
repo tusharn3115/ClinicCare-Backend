@@ -31,7 +31,6 @@ export const adminRegisterValidation = [
     .withMessage("Invalid permission. Allowed values are: all, read, update, create, delete."),
 ];
 
-
 export const adminOtpVerificationValidation = [
   body("email")
     .isEmail()
@@ -40,11 +39,7 @@ export const adminOtpVerificationValidation = [
     .withMessage("Only Gmail accounts are allowed.")
     .normalizeEmail(),
 
-  body("otp")
-    .isLength({ min: 6, max: 6 })
-    .withMessage("OTP must be exactly 6 digits long.")
-    .isNumeric()
-    .withMessage("OTP must contain only digits."),
+  body("otp").isLength({ min: 6, max: 6 }).withMessage("OTP must be exactly 6 digits long.").isNumeric().withMessage("OTP must contain only digits."),
 ];
 
 export const adminOtpResendOtpValidation = [
@@ -54,6 +49,15 @@ export const adminOtpResendOtpValidation = [
     .matches(/@gmail\.com$/)
     .withMessage("Only Gmail accounts are allowed.")
     .normalizeEmail(),
+];
 
- 
+export const adminCreateDoctorValidation = [
+  body("name").isLength({ min: 3 }).withMessage("Name must be at least 3 characters long.").trim().escape(),
+
+  body("email")
+    .isEmail()
+    .withMessage("Must be a valid email address.")
+    .matches(/@gmail\.com$/)
+    .withMessage("Only Gmail accounts are allowed.")
+    .normalizeEmail(),
 ];

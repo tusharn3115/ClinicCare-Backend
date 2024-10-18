@@ -1,8 +1,11 @@
 // const { sendEmail } = require("../../utils/EmailService.js");
 // await sendEmail(user.email, "Account Verification", emailContent);
+import crypto from "crypto";
+import bcrypt from "bcryptjs";
 
-import { handleOtpGenerationAdmin, handleVerifiedAdmin } from "../handlers/Admin.handler.js";
+import { handleOtpGenerationAdmin, handleVerifiedAdmin, sendOtpEmailToDoctor } from "../handlers/Admin.handler.js";
 import Admin from "../models/Admin.model.js";
+import Doctor from "../models/Doctor.model.js";
 
 // create admin account api
 export const createAdminAccountApi = async (req, res) => {
@@ -87,8 +90,6 @@ export const verifyAdminAccountOtpApi = async (req, res) => {
   }
 };
 
-
-
 // resend otp for account verification
 export const resendOtpAdminCreateApi = async (req, res) => {
   const { email } = req.body;
@@ -103,9 +104,8 @@ export const resendOtpAdminCreateApi = async (req, res) => {
       });
     }
 
-  
     if (admin.isVerified) {
-      return handleVerifiedAdmin(res);  
+      return handleVerifiedAdmin(res);
     }
 
     const now = new Date();
@@ -124,6 +124,46 @@ export const resendOtpAdminCreateApi = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Server error.",
+      error: error.message,
+    });
+  }
+};
+
+// create doctor
+export const createDoctorApi = async (req, res) => {
+  try {
+    const { name, email } = req.body;
+
+    const admin = req.user;
+    if (!(admin.permission === "all" || admin.permission.includes("create"))) {
+      return res.status(403).json({
+        success: false,
+        message: "You don't have permission to create a doctor.",
+      });
+    }
+    const randomPassword = crypto.randomBytes(4).toString("hex");
+    const hashedPassword = await bcrypt.hash(randomPassword, 10);
+
+    const newDoctor = new Doctor({
+      name,
+      email,
+      password: hashedPassword,
+    });
+
+    await newDoctor.save();
+
+    await sendOtpEmailToDoctor(newDoctor, randomPassword);
+
+    return res.status(201).json({
+      success: true,
+      message: "Doctor created successfully",
+      data: newDoctor,
+    });
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({
+      success: false,
+      message: "Error creating doctor",
       error: error.message,
     });
   }

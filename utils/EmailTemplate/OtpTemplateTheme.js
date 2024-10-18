@@ -276,3 +276,74 @@ export const loginOtpTemplate = (otp, email) => {
         </html>
       `;
 };
+
+
+export const doctorAccountCreateTemplate = (name, email, password) => {
+  return `
+        <!DOCTYPE html>
+        <html>
+          <head>
+            <style>
+              body {
+                font-family: Arial, sans-serif;
+                background-color: #f4f7fa;
+                margin: 0;
+                padding: 0;
+              }
+              .container {
+                background-color: #ffffff;
+                margin: 0 auto;
+                padding: 40px 20px;
+                border-radius: 8px;
+                box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+                max-width: 600px;
+                text-align: center;
+              }
+              h1 {
+                color: #333333;
+                font-size: 28px;
+                margin-bottom: 20px;
+                font-weight: bold;
+              }
+              p {
+                color: #666666;
+                font-size: 16px;
+                margin-bottom: 20px;
+              }
+              .credentials {
+                font-size: 20px;
+                color: #007bff;
+                font-weight: bold;
+                margin: 20px 0;
+              }
+              .footer {
+                margin-top: 20px;
+                font-size: 14px;
+                color: #aaaaaa;
+              }
+              .footer a {
+                color: #0062cc;
+                text-decoration: none;
+              }
+              .footer a:hover {
+                text-decoration: underline;
+              }
+            </style>
+          </head>
+          <body>
+            <div class="container">
+              <h1>Welcome to clinicCare!</h1>
+              <p>Dear ${name},</p>
+              <p>Your account has been successfully created on clinicCare. Below are your login credentials:</p>
+              <div class="credentials">
+                <p>Email: ${email}</p>
+                <p>Password: ${password}</p>
+              </div>
+              <p>Please change your password after logging in to keep your account secure.</p>
+              <p>If you have any questions, feel free to reach out to our support team.</p>
+              <p class="footer">This email is intended for ${email}. Thank you for joining clinicCare!</p>
+            </div>
+          </body>
+        </html>
+      `;
+};

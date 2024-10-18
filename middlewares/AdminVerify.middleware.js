@@ -7,7 +7,7 @@ export const AdminVerifyMiddleware = asyncHandler(async (req, res, next) => {
     const token = req.cookies?.accessToken || req.header("Authorization")?.replace("Bearer ", "");
 
     if (!token) {
-      return res.status(401).json({ error: "Unauthorized request: No token provided" });
+      return res.status(401).json({message: "Unauthorized request: No token provided" });
     }
 
     const decodedToken = jwt.verify(token, process.env.JWT_SECRET);
@@ -15,12 +15,12 @@ export const AdminVerifyMiddleware = asyncHandler(async (req, res, next) => {
     const user = await Admin.findById(decodedToken?.id).select("-password");
 
     if (!user) {
-      return res.status(401).json({ error: "Unauthorized request: Admin not found" });
+      return res.status(401).json({message: "Unauthorized request: Admin not found" });
     }
 
     if (decodedToken.tokenVersion !== user.tokenVersion) {
       return res.status(401).json({
-        error: "Unauthorized request: Token is invalid due to a new login session",
+       message: "Unauthorized request: Token is invalid due to a new login session",
       });
     }
 
@@ -28,11 +28,11 @@ export const AdminVerifyMiddleware = asyncHandler(async (req, res, next) => {
     next();
   } catch (error) {
     if (error instanceof jwt.TokenExpiredError) {
-      return res.status(401).json({ status: false, error: "Token has expired" });
+      return res.status(401).json({ status: false,message: "Token has expired" });
     }
     if (error instanceof jwt.JsonWebTokenError) {
-      return res.status(401).json({ status: false, error: "Invalid access token" });
+      return res.status(401).json({ status: false,message: "Invalid access token" });
     }
-    return res.status(401).json({ error: error.message || "Unauthorized request" });
+    return res.status(401).json({message: error.message || "Unauthorized request" });
   }
 });

@@ -1,4 +1,4 @@
-import { adminLoginOtpSendTemplate } from "../utils/EmailTemplate/OtpTemplateTheme.js";
+import { adminLoginOtpSendTemplate, doctorAccountCreateTemplate } from "../utils/EmailTemplate/OtpTemplateTheme.js";
 import { sendEmail } from "../utils/SendEmail.js";
 
 // create admin account
@@ -32,4 +32,10 @@ export const handleVerifiedAdmin = (res) => {
     success: false,
     message: "Admin with this email or mobile number already exists and is verified.",
   });
+};
+
+
+export const sendOtpEmailToDoctor = async (doctor,password) => {
+  const emailContent = doctorAccountCreateTemplate(doctor.name, doctor.email,password);
+  await sendEmail(doctor.email, "Your clinicCare Account Credentials - Clinic Care", emailContent);
 };
