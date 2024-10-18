@@ -48,7 +48,6 @@ const doctorSchema = new mongoose.Schema({
   },
   specialization: {
     type: String,
-
   },
   status: {
     type: Boolean,
