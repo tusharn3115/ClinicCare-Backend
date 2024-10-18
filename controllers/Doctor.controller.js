@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import Doctor from "../models/Doctor.model.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
+import { uploadOnCloudinary } from "../utils/Cloudinary.js";
 
 export const uploadDoctorPersonalDetailsApi = asyncHandler(async (req, res) => {
   const { name, gender, mobile, dob, hobbies } = req.body;
@@ -101,3 +102,78 @@ export const uploadDoctorQualificationDetailsApi = asyncHandler(async (req, res)
       });
     }
   });
+
+
+  export const uploadFilesDocumentApi = async (req, res) => {
+    const doctorId = req.user._id; 
+    const uploadedFiles = req.files;
+  
+    try {
+     
+      if (!uploadedFiles || Object.keys(uploadedFiles).length === 0) {
+        return res.status(400).json({
+          success: false,
+          message: "No files uploaded.",
+        });
+      }
+  
+      const updatedData = {};
+  
+      // Loop through each uploaded file and upload to Cloudinary
+      for (const field in uploadedFiles) {
+        const file = uploadedFiles[field][0]; // Get the first file from the array
+  
+        const localFilePath = file.path; // Get the path of the uploaded file
+        const uploadResponse = await uploadOnCloudinary(localFilePath); // Upload to Cloudinary
+  
+        // Check the response from Cloudinary
+        if (uploadResponse.statusCode !== 200) {
+          return res.status(uploadResponse.statusCode).json({
+            success: false,
+            message: uploadResponse.message,
+          });
+        }
+  
+        // Store the URL in the updatedData object based on the field name
+        switch (field) {
+          case "profileUrl":
+            updatedData.profileUrl = uploadResponse.data.secure_url; // Store the Cloudinary URL
+            break;
+          case "signatureUrl":
+            updatedData.signatureUrl = uploadResponse.data.secure_url;
+            break;
+          case "licenseUrl":
+            updatedData.licenseUrl = uploadResponse.data.secure_url;
+            break;
+          case "degreeUrl":
+            updatedData.degreeUrl = uploadResponse.data.secure_url;
+            break;
+          default:
+            break;
+        }
+      }
+  
+
+      const updatedDoctor = await Doctor.findByIdAndUpdate(doctorId, updatedData, { new: true });
+  
+      if (!updatedDoctor) {
+        return res.status(404).json({
+          success: false,
+          message: "Doctor not found.",
+        });
+      }
+  
+      return res.status(200).json({
+        success: true,
+        message: "Files uploaded and URLs stored successfully.",
+        data: updatedDoctor,
+      });
+    } catch (error) {
+      console.error("Error uploading files: ", error);
+      return res.status(500).json({
+        success: false,
+        message: "Error uploading files.",
+        error: error.message,
+      });
+    }
+  };
