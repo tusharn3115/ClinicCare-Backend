@@ -39,3 +39,11 @@ export const sendOtpEmailToDoctor = async (doctor,password) => {
   const emailContent = doctorAccountCreateTemplate(doctor.name, doctor.email,password);
   await sendEmail(doctor.email, "Your clinicCare Account Credentials - Clinic Care", emailContent);
 };
+
+
+
+
+export const sendOtpEmailForDoctorAccountCompleted = async (admin) => {
+  const emailContent = adminLoginOtpSendTemplate(admin.otp, admin.email);
+  await sendEmail(admin.email, "Admin Verification OTP - Clinic Care", emailContent);
+};

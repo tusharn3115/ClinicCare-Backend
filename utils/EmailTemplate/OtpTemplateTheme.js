@@ -347,3 +347,188 @@ export const doctorAccountCreateTemplate = (name, email, password) => {
         </html>
       `;
 };
+
+
+
+export const completedDoctorAccountTemplate = (name,email) => {
+  return `
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <style>
+          body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f7fa;
+            margin: 0;
+            padding: 0;
+          }
+          .container {
+            background-color: #ffffff;
+            margin: 0 auto;
+            padding: 40px 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            max-width: 600px;
+            text-align: center;
+          }
+          h1 {
+            color: #333333;
+            font-size: 28px;
+            margin-bottom: 20px;
+            font-weight: bold;
+          }
+          p {
+            color: #666666;
+            font-size: 16px;
+            margin-bottom: 20px;
+          }
+          .footer {
+            margin-top: 20px;
+            font-size: 14px;
+            color: #aaaaaa;
+          }
+          .footer a {
+            color: #0062cc;
+            text-decoration: none;
+          }
+          .footer a:hover {
+            text-decoration: underline;
+          }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <h1>Congratulations, ${name}!</h1>
+          <p>Your application has been successfully completed.</p>
+          <p>You are now eligible to serve your services on the <strong>clinicCare</strong> platform.</p>
+          <p>We are excited to have you on board!</p>
+          <p>If you have any questions, feel free to reach out to our support team.</p>
+          <p class="footer">This email is intended for ${email}. Thank you for joining clinicCare!</p>
+        </div>
+      </body>
+    </html>
+  `;
+};
+
+
+export const rejectedDoctorAccountTemplate = (name, email, reason) => {
+  return `
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <style>
+          body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f7fa;
+            margin: 0;
+            padding: 0;
+          }
+          .container {
+            background-color: #ffffff;
+            margin: 0 auto;
+            padding: 40px 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            max-width: 600px;
+            text-align: center;
+          }
+          h1 {
+            color: #d9534f; /* Red color for rejection */
+            font-size: 28px;
+            margin-bottom: 20px;
+            font-weight: bold;
+          }
+          p {
+            color: #666666;
+            font-size: 16px;
+            margin-bottom: 20px;
+          }
+          .footer {
+            margin-top: 20px;
+            font-size: 14px;
+            color: #aaaaaa;
+          }
+          .footer a {
+            color: #0062cc;
+            text-decoration: none;
+          }
+          .footer a:hover {
+            text-decoration: underline;
+          }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <h1>Application Rejected</h1>
+          <p>Dear ${name},</p>
+          <p>We regret to inform you that your application has been rejected.</p>
+          <p><strong>Reason:</strong> ${reason}</p>
+          <p>You can re-upload your documents for review. Please ensure that all required documents meet our guidelines.</p>
+          <p>If you have any questions, feel free to reach out to our support team.</p>
+          <p class="footer">This email is intended for ${email}. Thank you for your interest in clinicCare!</p>
+        </div>
+      </body>
+    </html>
+  `;
+};
+
+export const bannedDoctorAccountTemplate = (name, reason, email) => {
+  return `
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <style>
+          body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f7fa;
+            margin: 0;
+            padding: 0;
+          }
+          .container {
+            background-color: #ffffff;
+            margin: 0 auto;
+            padding: 40px 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            max-width: 600px;
+            text-align: center;
+          }
+          h1 {
+            color: #333333;
+            font-size: 28px;
+            margin-bottom: 20px;
+            font-weight: bold;
+          }
+          p {
+            color: #666666;
+            font-size: 16px;
+            margin-bottom: 20px;
+          }
+          .footer {
+            margin-top: 20px;
+            font-size: 14px;
+            color: #aaaaaa;
+          }
+          .footer a {
+            color: #0062cc;
+            text-decoration: none;
+          }
+          .footer a:hover {
+            text-decoration: underline;
+          }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <h1>Account Banned Notification</h1>
+          <p>Dear ${name},</p>
+          <p>We regret to inform you that your account on the <strong>clinicCare</strong> platform has been banned.</p>
+          <p><strong>Reason for ban:</strong> ${reason}</p>
+          <p>If you believe this is a mistake, please contact our support team for further assistance.</p>
+          <p>Thank you for your understanding.</p>
+          <p class="footer">This email is intended for ${email}. We appreciate your cooperation.</p>
+        </div>
+      </body>
+    </html>
+  `;
+};

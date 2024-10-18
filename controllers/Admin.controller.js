@@ -5,7 +5,8 @@ import { handleOtpGenerationAdmin, handleVerifiedAdmin, sendOtpEmailToDoctor } f
 import Admin from "../models/Admin.model.js";
 import Doctor from "../models/Doctor.model.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
-
+import { completedDoctorAccountTemplate, rejectedDoctorAccountTemplate, bannedDoctorAccountTemplate } from "../utils/EmailTemplate/OtpTemplateTheme.js";
+import { sendEmail } from "../utils/SendEmail.js";
 // create admin account api
 export const createAdminAccountApi = async (req, res) => {
   const { name, email, mobile, password, permission } = req.body;
@@ -150,8 +151,8 @@ export const createDoctorApi = async (req, res) => {
       });
     }
 
-    const randomNumber = Math.floor(1000 + Math.random() * 9000); 
-    const formattedName = name.charAt(0).toUpperCase() + name.slice(1).toLowerCase(); 
+    const randomNumber = Math.floor(1000 + Math.random() * 9000);
+    const formattedName = name.charAt(0).toUpperCase() + name.slice(1).toLowerCase();
     const randomPassword = `${formattedName}@${randomNumber}`;
 
     const hashedPassword = await bcrypt.hash(randomPassword, 10);
@@ -184,10 +185,7 @@ export const createDoctorApi = async (req, res) => {
 // get all submitted documents of doctor for verification [All]
 export const getAllSubmittedDocumentsApi = asyncHandler(async (req, res) => {
   try {
-    const submittedDoctors = await Doctor.find({ applicationStatus: "submitted" })
-      .sort({ createdAt: -1, updatedAt: -1 })  
-      .select("-password -lastActiveAt -status -newAccountState")
-      .exec();
+    const submittedDoctors = await Doctor.find({ applicationStatus: "submitted" }).sort({ createdAt: -1, updatedAt: -1 }).select("-password -lastActiveAt -status -newAccountState").exec();
 
     return res.status(200).json({
       success: true,
@@ -204,14 +202,12 @@ export const getAllSubmittedDocumentsApi = asyncHandler(async (req, res) => {
   }
 });
 
-
-
 export const changeDoctorStatusApi = asyncHandler(async (req, res) => {
-  const {  newStatus, adminMessage } = req.body; 
+  const { newStatus, adminMessage } = req.body;
   const doctorId = req.params.id;
   try {
     // Validate the new status
-    const validStatuses = ['rejected', 'completed', 'banned'];
+    const validStatuses = ["rejected", "completed", "banned"];
     if (!validStatuses.includes(newStatus)) {
       return res.status(400).json({
         success: false,
@@ -221,7 +217,7 @@ export const changeDoctorStatusApi = asyncHandler(async (req, res) => {
 
     // Check if the admin has the required roles
     const adminRoles = req.user.permission; // Adjust this line according to how you manage user roles
-    if (!adminRoles.includes('all') && !adminRoles.includes('update')) {
+    if (!adminRoles.includes("all") && !adminRoles.includes("update")) {
       return res.status(403).json({
         success: false,
         message: "You do not have permission to change doctor status.",
@@ -239,14 +235,31 @@ export const changeDoctorStatusApi = asyncHandler(async (req, res) => {
 
     // Update doctor's status and adminMessage
     doctor.applicationStatus = newStatus;
-    doctor.adminMessage = adminMessage || "success"; 
+    doctor.adminMessage = adminMessage || "success";
 
     const updatedDoctor = await doctor.save();
+
+    let emailTemplate;
+    switch (newStatus) {
+      case "completed":
+        emailTemplate = completedDoctorAccountTemplate(doctor.name, doctor.email);
+        break;
+      case "rejected":
+        emailTemplate = rejectedDoctorAccountTemplate(doctor.name, doctor.email, adminMessage);
+        break;
+      case "banned":
+        emailTemplate = bannedDoctorAccountTemplate(doctor.name, adminMessage, doctor.email);
+        break;
+      default:
+        break;
+    }
+
+    // Send the email
+    await sendEmail(doctor.email, "Your Application Status Update", emailTemplate);
 
     return res.status(200).json({
       success: true,
       message: "Doctor status updated successfully.",
-      data: updatedDoctor,
     });
   } catch (error) {
     console.error("Error changing doctor status: ", error);
