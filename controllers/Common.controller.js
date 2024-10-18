@@ -2,7 +2,7 @@ import { sendOtpEmailCommon } from "../handlers/Common.handler.js";
 import Admin from "../models/Admin.model.js";
 import Doctor from "../models/Doctor.model.js";
 import User from "../models/User.model.js";
-import bcrypt from 'bcryptjs';
+import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 export const requestPasswordResetOtpApi = async (req, res) => {
   const { email } = req.body;
@@ -114,17 +114,30 @@ export const LoginApi = async (req, res) => {
     let user;
     let role;
 
-
     user = await Admin.findOne({ email });
-    role = 'admin';
+    role = "admin";
 
     if (!user) {
       user = await Doctor.findOne({ email });
-      role = 'doctor';
+      role = "doctor";
+
+      if (user && user.status === false) {
+        return res.status(403).json({
+          success: false,
+          message: "Your account is blocked by admin.",
+        });
+      }
 
       if (!user) {
         user = await User.findOne({ email });
-        role = 'user';
+        role = "user";
+
+        if (user && user.status === false) {
+          return res.status(403).json({
+            success: false,
+            message: "Your account is blocked by admin.",
+          });
+        }
 
         if (!user) {
           return res.status(404).json({
@@ -135,7 +148,6 @@ export const LoginApi = async (req, res) => {
       }
     }
 
-
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       return res.status(400).json({
@@ -144,8 +156,7 @@ export const LoginApi = async (req, res) => {
       });
     }
 
- 
-    if (role === 'admin') {
+    if (role === "admin") {
       user.generateOtp();
       await user.save();
       await sendOtpEmailCommon(user, "login-otp");
@@ -156,9 +167,7 @@ export const LoginApi = async (req, res) => {
         email: user.email,
       });
     } else {
-
-     
-      user.lastActiveAt = Date.now(); 
+      user.lastActiveAt = Date.now();
       await user.save();
 
       const token = jwt.sign(
@@ -169,7 +178,7 @@ export const LoginApi = async (req, res) => {
           tokenVersion: user.tokenVersion,
         },
         process.env.JWT_SECRET,
-        { expiresIn: '1d' }
+        { expiresIn: "1d" }
       );
 
       return res.status(200).json({
@@ -178,7 +187,6 @@ export const LoginApi = async (req, res) => {
         token,
       });
     }
-
   } catch (error) {
     console.error(error);
     return res.status(500).json({
@@ -188,9 +196,6 @@ export const LoginApi = async (req, res) => {
     });
   }
 };
-
-
-
 
 export const verifyOtpForLoginApi = async (req, res) => {
   const { email, otp } = req.body;
@@ -247,7 +252,7 @@ export const verifyOtpForLoginApi = async (req, res) => {
         email: admin.email,
         mobile: admin.mobile,
         role: "admin",
-        permission:admin.permission,
+        permission: admin.permission,
         tokenVersion: admin.tokenVersion,
       },
       process.env.JWT_SECRET,

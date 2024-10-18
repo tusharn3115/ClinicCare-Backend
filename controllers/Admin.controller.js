@@ -236,8 +236,10 @@ export const changeDoctorStatusApi = asyncHandler(async (req, res) => {
     // Update doctor's status and adminMessage
     doctor.applicationStatus = newStatus;
     doctor.adminMessage = adminMessage || "success";
-
-    const updatedDoctor = await doctor.save();
+    if (newStatus === "completed") {
+      doctor.isVerified = true;
+    }
+    await doctor.save();
 
     let emailTemplate;
     switch (newStatus) {
