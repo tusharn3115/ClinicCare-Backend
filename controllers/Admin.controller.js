@@ -1,10 +1,10 @@
 // const { sendEmail } = require("../../utils/EmailService.js");
 // await sendEmail(user.email, "Account Verification", emailContent);
 import bcrypt from "bcryptjs";
-
 import { handleOtpGenerationAdmin, handleVerifiedAdmin, sendOtpEmailToDoctor } from "../handlers/Admin.handler.js";
 import Admin from "../models/Admin.model.js";
 import Doctor from "../models/Doctor.model.js";
+import { asyncHandler } from "../utils/asyncHandler.js";
 
 // create admin account api
 export const createAdminAccountApi = async (req, res) => {
@@ -180,3 +180,26 @@ export const createDoctorApi = async (req, res) => {
     });
   }
 };
+
+// get all submitted documents of doctor for verification [All]
+export const getAllSubmittedDocumentsApi = asyncHandler(async (req, res) => {
+  try {
+    const submittedDoctors = await Doctor.find({ applicationStatus: "submitted" })
+      .sort({ createdAt: -1, updatedAt: -1 })  
+      .select("-password -lastActiveAt -status -newAccountState")
+      .exec();
+
+    return res.status(200).json({
+      success: true,
+      message: "Submitted doctors retrieved successfully.",
+      data: submittedDoctors,
+    });
+  } catch (error) {
+    console.error("Error fetching submitted doctors: ", error);
+    return res.status(500).json({
+      success: false,
+      message: "Error fetching submitted doctors.",
+      error: error.message,
+    });
+  }
+});

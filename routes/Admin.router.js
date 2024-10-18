@@ -1,8 +1,9 @@
 import { Router } from "express";
 import { validationResult } from "express-validator";
-import { createAdminAccountApi, createDoctorApi, resendOtpAdminCreateApi, verifyAdminAccountOtpApi } from "../controllers/Admin.controller.js";
+import { createAdminAccountApi, createDoctorApi, getAllSubmittedDocumentsApi, resendOtpAdminCreateApi, verifyAdminAccountOtpApi } from "../controllers/Admin.controller.js";
 import { AdminVerifyMiddleware } from "../middlewares/AdminVerify.middleware.js";
 import { adminCreateDoctorValidation, adminOtpResendOtpValidation, adminOtpVerificationValidation, adminRegisterValidation } from "../validators/Admin.validator.js";
+
 const router = Router();
 
 
@@ -58,6 +59,14 @@ router.route("/create-doctor").post(
     next();
   },
   createDoctorApi
+);
+
+
+// get all submitted data api
+
+router.route("/doctors/submitted").get(
+  AdminVerifyMiddleware,
+  getAllSubmittedDocumentsApi
 );
 
 export default router;
