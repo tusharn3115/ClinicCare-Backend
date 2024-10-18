@@ -1,8 +1,8 @@
 import { Router } from "express";
 import { validationResult } from "express-validator";
-import { createAdminAccountApi, createDoctorApi, getAllSubmittedDocumentsApi, resendOtpAdminCreateApi, verifyAdminAccountOtpApi } from "../controllers/Admin.controller.js";
+import { changeDoctorStatusApi, createAdminAccountApi, createDoctorApi, getAllSubmittedDocumentsApi, resendOtpAdminCreateApi, verifyAdminAccountOtpApi } from "../controllers/Admin.controller.js";
 import { AdminVerifyMiddleware } from "../middlewares/AdminVerify.middleware.js";
-import { adminCreateDoctorValidation, adminOtpResendOtpValidation, adminOtpVerificationValidation, adminRegisterValidation } from "../validators/Admin.validator.js";
+import { adminCreateDoctorValidation, adminOtpResendOtpValidation, adminOtpVerificationValidation, adminRegisterValidation, validateChangeDoctorStatus } from "../validators/Admin.validator.js";
 
 const router = Router();
 
@@ -68,5 +68,16 @@ router.route("/doctors/submitted").get(
   AdminVerifyMiddleware,
   getAllSubmittedDocumentsApi
 );
-
+// update status of application
+router.route("/doctors/review-doctor-application/:id").patch(
+  AdminVerifyMiddleware,validateChangeDoctorStatus,
+  (req, res, next) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ success: false, message: errors.array() });
+    }
+    next();
+  },
+  changeDoctorStatusApi
+);
 export default router;

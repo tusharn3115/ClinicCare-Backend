@@ -61,3 +61,13 @@ export const adminCreateDoctorValidation = [
     .withMessage("Only Gmail accounts are allowed.")
     .normalizeEmail(),
 ];
+
+export const validateChangeDoctorStatus = [
+  body("newStatus")
+    .isIn(['rejected', 'completed', 'banned'])
+    .withMessage("Invalid status. Valid statuses are 'rejected', 'completed', and 'banned'."),
+  body("adminMessage")
+    .optional() 
+    .isString()
+    .withMessage("Admin message must be a string."),
+];

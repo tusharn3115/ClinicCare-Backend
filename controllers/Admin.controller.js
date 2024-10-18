@@ -203,3 +203,57 @@ export const getAllSubmittedDocumentsApi = asyncHandler(async (req, res) => {
     });
   }
 });
+
+
+
+export const changeDoctorStatusApi = asyncHandler(async (req, res) => {
+  const {  newStatus, adminMessage } = req.body; 
+  const doctorId = req.params.id;
+  try {
+    // Validate the new status
+    const validStatuses = ['rejected', 'completed', 'banned'];
+    if (!validStatuses.includes(newStatus)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid status. Valid statuses are 'rejected', 'completed', and 'banned'.",
+      });
+    }
+
+    // Check if the admin has the required roles
+    const adminRoles = req.user.permission; // Adjust this line according to how you manage user roles
+    if (!adminRoles.includes('all') && !adminRoles.includes('update')) {
+      return res.status(403).json({
+        success: false,
+        message: "You do not have permission to change doctor status.",
+      });
+    }
+
+    // Find the doctor by ID
+    const doctor = await Doctor.findById(doctorId);
+    if (!doctor) {
+      return res.status(404).json({
+        success: false,
+        message: "Doctor not found.",
+      });
+    }
+
+    // Update doctor's status and adminMessage
+    doctor.applicationStatus = newStatus;
+    doctor.adminMessage = adminMessage || "success"; 
+
+    const updatedDoctor = await doctor.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Doctor status updated successfully.",
+      data: updatedDoctor,
+    });
+  } catch (error) {
+    console.error("Error changing doctor status: ", error);
+    return res.status(500).json({
+      success: false,
+      message: "Error changing doctor status.",
+      error: error.message,
+    });
+  }
+});
