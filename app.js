@@ -14,9 +14,11 @@ app.get("/", (req, res) => {
 // Routes import
 import adminRouter from "./routes/Admin.router.js";
 import commonRouter from "./routes/Common.router.js";
+import doctorRouter from "./routes/Doctor.router.js";
 
 // Routes declaration
 app.use("/api/v1/admin", adminRouter);
 app.use("/api/v1", commonRouter);
+app.use("/api/v1/doctor", doctorRouter);
 
 export { app };

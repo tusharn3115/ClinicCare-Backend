@@ -1,5 +1,8 @@
 import { sendOtpEmailCommon } from "../handlers/Common.handler.js";
 import Admin from "../models/Admin.model.js";
+import Doctor from "../models/Doctor.model.js";
+import User from "../models/User.model.js";
+import bcrypt from 'bcryptjs';
 import jwt from "jsonwebtoken";
 export const requestPasswordResetOtpApi = async (req, res) => {
   const { email } = req.body;
@@ -108,16 +111,32 @@ export const LoginApi = async (req, res) => {
   const { email, password } = req.body;
 
   try {
-    const admin = await Admin.findOne({ email });
+    let user;
+    let role;
 
-    if (!admin) {
-      return res.status(404).json({
-        success: false,
-        message: "Admin not found with this email.",
-      });
+
+    user = await Admin.findOne({ email });
+    role = 'admin';
+
+    if (!user) {
+      user = await Doctor.findOne({ email });
+      role = 'doctor';
+
+      if (!user) {
+        user = await User.findOne({ email });
+        role = 'user';
+
+        if (!user) {
+          return res.status(404).json({
+            success: false,
+            message: "User not found with this email.",
+          });
+        }
+      }
     }
 
-    const isMatch = await admin.comparePassword(password);
+
+    const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       return res.status(400).json({
         success: false,
@@ -125,15 +144,41 @@ export const LoginApi = async (req, res) => {
       });
     }
 
-    admin.generateOtp();
-    await admin.save();
-    await sendOtpEmailCommon(admin, "login-otp");
+ 
+    if (role === 'admin') {
+      user.generateOtp();
+      await user.save();
+      await sendOtpEmailCommon(user, "login-otp");
 
-    return res.status(200).json({
-      success: true,
-      message: "OTP has been sent to your email for verification.",
-      email: admin.email,
-    });
+      return res.status(200).json({
+        success: true,
+        message: "OTP has been sent to your email for verification.",
+        email: user.email,
+      });
+    } else {
+
+     
+      user.lastActiveAt = Date.now(); 
+      await user.save();
+
+      const token = jwt.sign(
+        {
+          id: user._id,
+          email: user.email,
+          role: role,
+          tokenVersion: user.tokenVersion,
+        },
+        process.env.JWT_SECRET,
+        { expiresIn: '1d' }
+      );
+
+      return res.status(200).json({
+        success: true,
+        message: `${role.charAt(0).toUpperCase() + role.slice(1)} logged in successfully`,
+        token,
+      });
+    }
+
   } catch (error) {
     console.error(error);
     return res.status(500).json({
@@ -143,6 +188,9 @@ export const LoginApi = async (req, res) => {
     });
   }
 };
+
+
+
 
 export const verifyOtpForLoginApi = async (req, res) => {
   const { email, otp } = req.body;
@@ -198,7 +246,8 @@ export const verifyOtpForLoginApi = async (req, res) => {
         id: admin._id,
         email: admin.email,
         mobile: admin.mobile,
-        role: admin.role,
+        role: "admin",
+        permission:admin.permission,
         tokenVersion: admin.tokenVersion,
       },
       process.env.JWT_SECRET,

@@ -1,6 +1,5 @@
 // const { sendEmail } = require("../../utils/EmailService.js");
 // await sendEmail(user.email, "Account Verification", emailContent);
-import crypto from "crypto";
 import bcrypt from "bcryptjs";
 
 import { handleOtpGenerationAdmin, handleVerifiedAdmin, sendOtpEmailToDoctor } from "../handlers/Admin.handler.js";
@@ -135,13 +134,26 @@ export const createDoctorApi = async (req, res) => {
     const { name, email } = req.body;
 
     const admin = req.user;
+
     if (!(admin.permission === "all" || admin.permission.includes("create"))) {
       return res.status(403).json({
         success: false,
         message: "You don't have permission to create a doctor.",
       });
     }
-    const randomPassword = crypto.randomBytes(4).toString("hex");
+
+    const existingDoctor = await Doctor.findOne({ email });
+    if (existingDoctor) {
+      return res.status(400).json({
+        success: false,
+        message: "Doctor with this email already exists.",
+      });
+    }
+
+    const randomNumber = Math.floor(1000 + Math.random() * 9000); 
+    const formattedName = name.charAt(0).toUpperCase() + name.slice(1).toLowerCase(); 
+    const randomPassword = `${formattedName}@${randomNumber}`;
+
     const hashedPassword = await bcrypt.hash(randomPassword, 10);
 
     const newDoctor = new Doctor({
@@ -156,8 +168,8 @@ export const createDoctorApi = async (req, res) => {
 
     return res.status(201).json({
       success: true,
-      message: "Doctor created successfully",
-      data: newDoctor,
+      message: "Doctor account created successfully",
+      data: newDoctor.email,
     });
   } catch (error) {
     console.error(error);

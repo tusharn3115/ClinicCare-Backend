@@ -1,5 +1,4 @@
 import { Router } from "express";
-// import Admin from "../models/Admin.model.js";
 import { validationResult } from "express-validator";
 import { createAdminAccountApi, createDoctorApi, resendOtpAdminCreateApi, verifyAdminAccountOtpApi } from "../controllers/Admin.controller.js";
 import { AdminVerifyMiddleware } from "../middlewares/AdminVerify.middleware.js";

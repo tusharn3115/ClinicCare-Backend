@@ -9,6 +9,7 @@ const doctorSchema = new mongoose.Schema({
     type: String,
     required: true,
     unique: true,
+    index:true,
     lowercase: true,
     trim: true,
   },
@@ -16,7 +17,10 @@ const doctorSchema = new mongoose.Schema({
     type: String,
     unique: true,
     trim: true,
+    index:true,
+
   },
+  
   password: {
     type: String,
   
@@ -31,8 +35,12 @@ const doctorSchema = new mongoose.Schema({
   },
   gender: {
     type: String,
-    enum: ['Male', 'Female', 'Other'], 
+    enum: ['male', 'female', 'other'], 
   
+  },
+  lastActiveAt: {
+    type: Date,
+    default: null,
   },
   dob: {
     type: Date,
@@ -59,6 +67,9 @@ const doctorSchema = new mongoose.Schema({
   highlights: {
     type: [String], 
   },
+  hobbies: {
+    type: [String], 
+  },
   likes: {
     type: String,
      },
@@ -71,8 +82,12 @@ const doctorSchema = new mongoose.Schema({
   degreeUrl: {
     type: String, 
   },
+  newAccountState:{
+    type:Boolean,
+    default: true
+  }
 }, {
-  timestamps: true, // Automatically add createdAt and updatedAt fields
+  timestamps: true, 
 });
 
 // Create a model from the schema
