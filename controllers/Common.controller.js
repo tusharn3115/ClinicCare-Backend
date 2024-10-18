@@ -155,7 +155,7 @@ export const LoginApi = async (req, res) => {
     const { email, otp } = req.body;
   
     try {
-      // Find the admin by email
+  
       const admin = await Admin.findOne({ email });
   
       if (!admin) {
@@ -164,14 +164,15 @@ export const LoginApi = async (req, res) => {
           message: "Admin not found with this email.",
         });
       }
-      // Verify the OTP
+  
+
       if (!admin.otp) {
         return res.status(400).json({
           success: false,
           message: "Please request a new OTP to log in to your account.",
         });
       }
-      // Check if OTP has expired
+  
       const now = new Date();
       if (admin.expiredOtpAt && now >= admin.expiredOtpAt) {
         return res.status(400).json({
@@ -180,7 +181,6 @@ export const LoginApi = async (req, res) => {
         });
       }
   
-      // Verify the OTP
       if (!admin.verifyOtp(otp)) {
         return res.status(400).json({
           success: false,
@@ -188,20 +188,30 @@ export const LoginApi = async (req, res) => {
         });
       }
   
-      // Generate a JWT token
-      const token = jwt.sign({ id: admin._id, email: admin.email,role:"admin",permission:admin.permission }, process.env.JWT_SECRET, { expiresIn: '1d' });
+
+      admin.activeDevice = 1;
+      admin.lastActiveAt = now; 
+      admin.activeDeviceExpiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000);
   
-      // Clear OTP after successful login
+      
+      const token = jwt.sign(
+        { id: admin._id, email: admin.email, role: "admin", permission: admin.permission },
+        process.env.JWT_SECRET,
+        { expiresIn: '1d' }
+      );
+  
+  
       admin.otp = null;
       admin.expiredOtpAt = null;
+  
       await admin.save();
   
       return res.status(200).json({
         success: true,
         message: "Login successful.",
         token,
-        role:"admin",
-        permission:admin.permission
+        role: "admin",
+        permission: admin.permission
       });
     } catch (error) {
       console.error(error);

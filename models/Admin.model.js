@@ -41,14 +41,9 @@ const adminSchema = new mongoose.Schema(
       enum: ["all", "read", "update", "create", "delete"],
       default: "read",
     },
-    lastLogin: {
-      type: Date,
-      default: null,
-    },
-    activeDevice: {
-      type: Number,
-      default: 0,
-    },
+
+    activeDevice: { type: Number, default: 0 },
+    activeDeviceExpiresAt: { type: Date },
     lastActiveAt: {
       type: Date,
       default: null,
@@ -79,7 +74,6 @@ adminSchema.pre("save", async function (next) {
 });
 
 adminSchema.methods.comparePassword = async function (candidatePassword) {
-
   return await bcrypt.compare(candidatePassword, this.password);
 };
 
@@ -92,5 +86,6 @@ adminSchema.methods.verifyOtp = function (otp) {
   return otp === this.otp && now < this.expiredOtpAt;
 };
 
+adminSchema.index({ activeDeviceExpiresAt: 1 }, { expireAfterSeconds: 0 });
 const Admin = mongoose.model("Admin", adminSchema);
 export default Admin;
