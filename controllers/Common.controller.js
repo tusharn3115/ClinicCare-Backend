@@ -155,7 +155,7 @@ export const LoginApi = async (req, res) => {
     const { email, otp } = req.body;
   
     try {
-  
+      // Find the admin by email
       const admin = await Admin.findOne({ email });
   
       if (!admin) {
@@ -165,7 +165,7 @@ export const LoginApi = async (req, res) => {
         });
       }
   
-
+      // Verify the OTP
       if (!admin.otp) {
         return res.status(400).json({
           success: false,
@@ -188,23 +188,32 @@ export const LoginApi = async (req, res) => {
         });
       }
   
-
-      admin.activeDevice = 1;
-      admin.lastActiveAt = now; 
-      admin.activeDeviceExpiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+ 
+      if (admin.activeDevice === 1) {
+        admin.activeDevice = 0; 
+        admin.activeDeviceExpiresAt = now;  
+      }
   
-      
+ 
+      admin.activeDevice = 1;
+      admin.lastLogin = now; 
+      admin.lastActiveAt = now; 
+      admin.activeDeviceExpiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000); // Set expiration time to 24 hours later
+  
+
+      admin.tokenVersion += 1;
+  
+
       const token = jwt.sign(
-        { id: admin._id, email: admin.email, role: "admin", permission: admin.permission },
+        { id: admin._id, email: admin.email, role: "admin", permission: admin.permission, tokenVersion: admin.tokenVersion },
         process.env.JWT_SECRET,
         { expiresIn: '1d' }
       );
   
-  
       admin.otp = null;
       admin.expiredOtpAt = null;
   
-      await admin.save();
+      await admin.save(); 
   
       return res.status(200).json({
         success: true,

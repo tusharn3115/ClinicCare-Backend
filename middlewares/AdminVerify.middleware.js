@@ -11,20 +11,27 @@ export const AdminVerifyMiddleware = asyncHandler(async (req, res, next) => {
     }
 
     const decodedToken = jwt.verify(token, process.env.JWT_SECRET);
+
     const user = await Admin.findById(decodedToken?.id).select("-password");
 
     if (!user) {
-      return res.status(401).json({ error: "Unauthorized request: User not found" });
+      return res.status(401).json({ error: "Unauthorized request: Admin not found" });
+    }
+
+    if (decodedToken.tokenVersion !== user.tokenVersion) {
+      return res.status(401).json({
+        error: "Unauthorized request: Token is invalid due to a new login session",
+      });
     }
 
     req.user = user;
     next();
   } catch (error) {
     if (error instanceof jwt.TokenExpiredError) {
-      return res.status(401).json({status:false, error: "Token has expired" });
+      return res.status(401).json({ status: false, error: "Token has expired" });
     }
     if (error instanceof jwt.JsonWebTokenError) {
-      return res.status(401).json({ status:false,error: "Invalid access token" });
+      return res.status(401).json({ status: false, error: "Invalid access token" });
     }
     return res.status(401).json({ error: error.message || "Unauthorized request" });
   }

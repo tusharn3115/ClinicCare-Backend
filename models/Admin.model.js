@@ -41,7 +41,7 @@ const adminSchema = new mongoose.Schema(
       enum: ["all", "read", "update", "create", "delete"],
       default: "read",
     },
-
+    tokenVersion: { type: Number, default: 0 },
     activeDevice: { type: Number, default: 0 },
     activeDeviceExpiresAt: { type: Date },
     lastActiveAt: {
