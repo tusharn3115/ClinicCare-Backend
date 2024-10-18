@@ -37,7 +37,7 @@ const doctorSchema = new mongoose.Schema(
     },
     applicationStatus: {
       type: String,
-      enum: ["pending", "submitted", "rejected", "completed"],
+      enum: ["pending", "submitted", "rejected", "completed","banned"],
       default: "pending",
     },
     lastActiveAt: {
