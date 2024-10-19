@@ -114,9 +114,11 @@ export const LoginApi = async (req, res) => {
     let user;
     let role;
 
+    // Check if the user is an admin
     user = await Admin.findOne({ email });
     role = "admin";
 
+    // If not found, check if the user is a doctor
     if (!user) {
       user = await Doctor.findOne({ email });
       role = "doctor";
@@ -128,6 +130,7 @@ export const LoginApi = async (req, res) => {
         });
       }
 
+      // If not found, check if the user is a regular user
       if (!user) {
         user = await User.findOne({ email });
         role = "user";
@@ -139,6 +142,7 @@ export const LoginApi = async (req, res) => {
           });
         }
 
+        // If no user is found at all
         if (!user) {
           return res.status(404).json({
             success: false,
@@ -148,6 +152,7 @@ export const LoginApi = async (req, res) => {
       }
     }
 
+    // Verify the password
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       return res.status(400).json({
@@ -156,6 +161,7 @@ export const LoginApi = async (req, res) => {
       });
     }
 
+    // Admin OTP-based login
     if (role === "admin") {
       user.generateOtp();
       await user.save();
@@ -167,9 +173,11 @@ export const LoginApi = async (req, res) => {
         email: user.email,
       });
     } else {
+      // For doctor and user, update the last active time
       user.lastActiveAt = Date.now();
       await user.save();
 
+      // Generate the JWT token
       const token = jwt.sign(
         {
           id: user._id,
@@ -181,10 +189,23 @@ export const LoginApi = async (req, res) => {
         { expiresIn: "1d" }
       );
 
+      // Set the token as an HttpOnly cookie
+      res.cookie("accessToken", token, {
+        httpOnly: true,       // Can't be accessed via JavaScript
+        secure: process.env.NODE_ENV === "production",  // Ensures cookie is sent only over HTTPS in production
+        sameSite: "strict",   // Prevents CSRF attacks
+        maxAge: 24 * 60 * 60 * 1000, // Cookie expires in 1 day
+      });
+      res.cookie('loginState', true, {
+        httpOnly: false,    
+        secure: process.env.NODE_ENV === 'production', 
+        sameSite: 'strict', 
+        maxAge: 24 * 60 * 60 * 1000, 
+      });
       return res.status(200).json({
         success: true,
-        message: `${role.charAt(0).toUpperCase() + role.slice(1)} logged in successfully`,
         token,
+        message: `${role.charAt(0).toUpperCase() + role.slice(1)} logged in successfully`,
       });
     }
   } catch (error) {
@@ -196,7 +217,6 @@ export const LoginApi = async (req, res) => {
     });
   }
 };
-
 export const verifyOtpForLoginApi = async (req, res) => {
   const { email, otp } = req.body;
 
@@ -234,6 +254,7 @@ export const verifyOtpForLoginApi = async (req, res) => {
       });
     }
 
+    // Manage active device state
     if (admin.activeDevice === 1) {
       admin.activeDevice = 0;
       admin.activeDeviceExpiresAt = now;
@@ -244,8 +265,10 @@ export const verifyOtpForLoginApi = async (req, res) => {
     admin.lastActiveAt = now;
     admin.activeDeviceExpiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000); // Set expiration time to 24 hours later
 
+    // Increment token version
     admin.tokenVersion += 1;
 
+    // Generate JWT token
     const token = jwt.sign(
       {
         id: admin._id,
@@ -258,16 +281,32 @@ export const verifyOtpForLoginApi = async (req, res) => {
       process.env.JWT_SECRET,
       { expiresIn: "1d" }
     );
+
+    // Clear OTP fields
     admin.otp = null;
     admin.expiredOtpAt = null;
 
     await admin.save();
 
+    // Set the token as an HttpOnly cookie
+    res.cookie("accessToken", token, {
+      httpOnly: true,       // Prevent JavaScript from accessing the cookie
+      secure: process.env.NODE_ENV === "production",  // Ensure cookie is only sent over HTTPS in production
+      sameSite: "strict",   // Prevents CSRF attacks
+      maxAge: 24 * 60 * 60 * 1000, // 1 day expiration
+    });
+
+    res.cookie('loginState', true, {
+      httpOnly: false,    
+      secure: process.env.NODE_ENV === 'production', 
+      sameSite: 'strict', 
+      maxAge: 24 * 60 * 60 * 1000, 
+    });
     return res.status(200).json({
       success: true,
       message: "Login successful.",
-      token,
       role: "admin",
+      token,
       permission: admin.permission,
     });
   } catch (error) {
