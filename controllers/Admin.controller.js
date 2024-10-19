@@ -79,7 +79,8 @@ export const verifyAdminAccountOtpApi = async (req, res) => {
       });
     }
 
-    if (admin.otp !== otp) {
+    // Convert the otp from the request and admin's stored OTP to numbers for comparison
+    if (parseInt(admin.otp, 10) !== parseInt(otp, 10)) {
       return res.status(400).json({
         success: false,
         message: "Incorrect OTP. Please try again.",
