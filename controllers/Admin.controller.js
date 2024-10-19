@@ -202,6 +202,37 @@ export const getAllSubmittedDocumentsApi = asyncHandler(async (req, res) => {
   }
 });
 
+// only single data fetch
+export const getDoctorByIdAdminApi = asyncHandler(async (req, res) => {
+  try {
+    const { id } = req.params; 
+    
+
+    const doctor = await Doctor.findById(id)
+      .select("-password -lastActiveAt -status -newAccountState")
+      .exec();
+
+    if (!doctor) {
+      return res.status(404).json({
+        success: false,
+        message: "Doctor not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Doctor retrieved successfully.",
+      data: doctor,
+    });
+  } catch (error) {
+    console.error("Error fetching doctor: ", error);
+    return res.status(500).json({
+      success: false,
+      message: "Error fetching doctor.",
+      error: error.message,
+    });
+  }
+});
 export const changeDoctorStatusApi = asyncHandler(async (req, res) => {
   const { newStatus, adminMessage } = req.body;
   const doctorId = req.params.id;

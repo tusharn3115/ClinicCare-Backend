@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { validationResult } from "express-validator";
-import { changeDoctorStatusApi, createAdminAccountApi, createDoctorApi, getAllSubmittedDocumentsApi, resendOtpAdminCreateApi, verifyAdminAccountOtpApi } from "../controllers/Admin.controller.js";
+import { changeDoctorStatusApi, createAdminAccountApi, createDoctorApi, getAllSubmittedDocumentsApi, getDoctorByIdAdminApi, resendOtpAdminCreateApi, verifyAdminAccountOtpApi } from "../controllers/Admin.controller.js";
 import { AdminVerifyMiddleware } from "../middlewares/AdminVerify.middleware.js";
 import { adminCreateDoctorValidation, adminOtpResendOtpValidation, adminOtpVerificationValidation, adminRegisterValidation, validateChangeDoctorStatus } from "../validators/Admin.validator.js";
 
@@ -67,6 +67,11 @@ router.route("/create-doctor").post(
 router.route("/doctors/submitted").get(
   AdminVerifyMiddleware,
   getAllSubmittedDocumentsApi
+);
+
+router.route("/doctors/submitted/:id").get(
+  AdminVerifyMiddleware,
+  getDoctorByIdAdminApi
 );
 // update status of application
 router.route("/doctors/review-doctor-application/:id").patch(
