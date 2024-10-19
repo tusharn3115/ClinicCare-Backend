@@ -263,7 +263,7 @@ export const verifyOtpForLoginApi = async (req, res) => {
   const { email, otp } = req.body;
 
   try {
-    // Find the admin by email
+   
     const admin = await Admin.findOne({ email });
 
     if (!admin) {
@@ -273,7 +273,7 @@ export const verifyOtpForLoginApi = async (req, res) => {
       });
     }
 
-    // Verify the OTP
+ 
     if (!admin.otp) {
       return res.status(400).json({
         success: false,
@@ -289,14 +289,18 @@ export const verifyOtpForLoginApi = async (req, res) => {
       });
     }
 
-    if (!admin.verifyOtp(otp)) {
+
+    const otpAsNumber = Number(otp);
+
+ 
+    if (admin.otp !== otpAsNumber) {
       return res.status(400).json({
         success: false,
         message: "Invalid OTP.",
       });
     }
 
-    // Manage active device state
+ 
     if (admin.activeDevice === 1) {
       admin.activeDevice = 0;
       admin.activeDeviceExpiresAt = now;
@@ -307,10 +311,10 @@ export const verifyOtpForLoginApi = async (req, res) => {
     admin.lastActiveAt = now;
     admin.activeDeviceExpiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000); // Set expiration time to 24 hours later
 
-    // Increment token version
+ 
     admin.tokenVersion += 1;
 
-    // Generate JWT token
+   
     const token = jwt.sign(
       {
         id: admin._id,
@@ -324,7 +328,7 @@ export const verifyOtpForLoginApi = async (req, res) => {
       { expiresIn: "1d" }
     );
 
-    // Clear OTP fields
+
     admin.otp = null;
     admin.expiredOtpAt = null;
 
@@ -344,6 +348,7 @@ export const verifyOtpForLoginApi = async (req, res) => {
       sameSite: 'strict', 
       maxAge: 24 * 60 * 60 * 1000, 
     });
+
     return res.status(200).json({
       success: true,
       message: "Login successful.",
