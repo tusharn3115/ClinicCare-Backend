@@ -4,21 +4,38 @@ import Doctor from "../models/Doctor.model.js";
 import User from "../models/User.model.js";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+
+
+
 export const requestPasswordResetOtpApi = async (req, res) => {
   const { email } = req.body;
 
   try {
-    const admin = await Admin.findOne({ email });
+    // Check for Admin
+    let user = await Admin.findOne({ email });
+    let userType = 'admin';
 
-    if (!admin) {
-      return res.status(404).json({
-        success: false,
-        message: "Admin not found with this email.",
-      });
+    if (!user) {
+      // Check for Doctor
+      user = await Doctor.findOne({ email });
+      userType = 'doctor';
+
+      if (!user) {
+        // Check for User
+        user = await User.findOne({ email });
+        userType = 'user';
+
+        if (!user) {
+          return res.status(404).json({
+            success: false,
+            message: "No user found with this email.",
+          });
+        }
+      }
     }
 
     const now = new Date();
-    const timeRemaining = admin.expiredOtpAt - now;
+    const timeRemaining = user.expiredOtpAt - now;
 
     if (timeRemaining > 0) {
       const minutesRemaining = Math.ceil(timeRemaining / (60 * 1000));
@@ -27,15 +44,16 @@ export const requestPasswordResetOtpApi = async (req, res) => {
         message: `OTP was recently sent. Please wait ${minutesRemaining} minute(s) before requesting a new OTP.`,
       });
     }
-    admin.generateOtp();
-    await admin.save();
 
-    await sendOtpEmailCommon(admin, "forget-password");
+    user.generateOtp(); // You can keep this method in your model
+    await user.save();
+
+    await sendOtpEmailCommon(user, "forget-password");
 
     return res.status(200).json({
       success: true,
-      email: admin.email,
-      message: "OTP has been sent to your email for password reset.",
+      email: user.email,
+      message: `OTP has been sent to your email for password reset.`,
     });
   } catch (error) {
     return res.status(500).json({
@@ -50,15 +68,30 @@ export const resetPasswordApi = async (req, res) => {
   const { email, otp, password } = req.body;
 
   try {
-    const admin = await Admin.findOne({ email });
+    // Check for Admin
+    let user = await Admin.findOne({ email });
+    let userType = 'admin';
 
-    if (!admin) {
-      return res.status(404).json({
-        success: false,
-        message: "Admin not found with this email.",
-      });
+    if (!user) {
+      // Check for Doctor
+      user = await Doctor.findOne({ email });
+      userType = 'doctor';
+
+      if (!user) {
+        // Check for User
+        user = await User.findOne({ email });
+        userType = 'user';
+
+        if (!user) {
+          return res.status(404).json({
+            success: false,
+            message: "No user found with this email.",
+          });
+        }
+      }
     }
-    if (!admin.otp) {
+
+    if (!user.otp) {
       return res.status(400).json({
         success: false,
         message: "Please request an OTP to change your password.",
@@ -66,21 +99,21 @@ export const resetPasswordApi = async (req, res) => {
     }
 
     const now = new Date();
-    if (admin.expiredOtpAt && now >= admin.expiredOtpAt) {
+    if (user.expiredOtpAt && now >= user.expiredOtpAt) {
       return res.status(400).json({
         success: false,
         message: "OTP has expired. Please request a new one.",
       });
     }
 
-    if (!admin.verifyOtp(otp)) {
+    if (!user.verifyOtp(otp)) {
       return res.status(400).json({
         success: false,
         message: "Invalid OTP.",
       });
     }
 
-    const isSamePassword = await admin.comparePassword(password);
+    const isSamePassword = await user.comparePassword(password); // Ensure you have this method in your models
     if (isSamePassword) {
       return res.status(400).json({
         success: false,
@@ -88,11 +121,12 @@ export const resetPasswordApi = async (req, res) => {
       });
     }
 
-    admin.password = password;
-    admin.otp = null;
-    admin.expiredOtpAt = null;
-    await admin.save();
-    sendOtpEmailCommon(admin, "reset-password-success");
+    user.password = await bcrypt.hash(password, 10); // Hash the new password
+    user.otp = null;
+    user.expiredOtpAt = null;
+    await user.save();
+    await sendOtpEmailCommon(user, "reset-password-success");
+
     return res.status(200).json({
       success: true,
       message: "Password has been reset successfully.",
@@ -107,6 +141,7 @@ export const resetPasswordApi = async (req, res) => {
   }
 };
 
+
 export const LoginApi = async (req, res) => {
   const { email, password } = req.body;
 
@@ -114,7 +149,6 @@ export const LoginApi = async (req, res) => {
     let user;
     let role;
 
-    // Check if the user is an admin
     user = await Admin.findOne({ email });
     role = "admin";
 
@@ -152,8 +186,8 @@ export const LoginApi = async (req, res) => {
       }
     }
 
-    // Verify the password
-    const isMatch = await bcrypt.compare(password, user.password);
+    // Verify the password using the comparePassword method
+    const isMatch = await user.comparePassword(password);
     if (!isMatch) {
       return res.status(400).json({
         success: false,
@@ -217,6 +251,8 @@ export const LoginApi = async (req, res) => {
     });
   }
 };
+
+
 export const verifyOtpForLoginApi = async (req, res) => {
   const { email, otp } = req.body;
 

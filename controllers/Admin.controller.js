@@ -14,14 +14,21 @@ export const createAdminAccountApi = async (req, res) => {
   try {
     const existingAdmin = await Admin.findOne({ $or: [{ email }, { mobile }] });
 
+    // If admin exists
     if (existingAdmin) {
       if (existingAdmin.isVerified) {
-        return handleVerifiedAdmin(res);
+        // Return this message if admin is verified
+        return res.status(400).json({
+          success: false,
+          message: "Admin already exists with this email or mobile number.",
+        });
       } else {
+        // If admin is not verified, regenerate OTP for verification
         return handleOtpGenerationAdmin(existingAdmin, res, true);
       }
     }
 
+    // Create new admin if no existing admin is found
     const newAdmin = new Admin({
       name,
       email,
@@ -30,9 +37,16 @@ export const createAdminAccountApi = async (req, res) => {
       permission,
     });
 
+    // Handle OTP generation for the new admin
     return handleOtpGenerationAdmin(newAdmin, res);
   } catch (error) {
-    return res.status(500).json({ email: newAdmin.email, success: false, message: "Server error.", error: error.message });
+    // Catch and return server error
+    return res.status(500).json({
+      email,
+      success: false,
+      message: "Server error.",
+      error: error.message,
+    });
   }
 };
 
@@ -136,6 +150,7 @@ export const createDoctorApi = async (req, res) => {
 
     const admin = req.user;
 
+    // Check for admin permissions
     if (!(admin.permission === "all" || admin.permission.includes("create"))) {
       return res.status(403).json({
         success: false,
@@ -143,6 +158,7 @@ export const createDoctorApi = async (req, res) => {
       });
     }
 
+    // Check if a doctor with the provided email already exists
     const existingDoctor = await Doctor.findOne({ email });
     if (existingDoctor) {
       return res.status(400).json({
@@ -151,19 +167,23 @@ export const createDoctorApi = async (req, res) => {
       });
     }
 
+    // Generate a random password
     const randomNumber = Math.floor(1000 + Math.random() * 9000);
     const formattedName = name.charAt(0).toUpperCase() + name.slice(1).toLowerCase();
     const randomPassword = `${formattedName}@${randomNumber}`;
 
-    const hashedPassword = await bcrypt.hash(randomPassword, 10);
-
+    // Create a new doctor instance
     const newDoctor = new Doctor({
       name,
       email,
-      password: hashedPassword,
+      password: randomPassword,
     });
 
     await newDoctor.save();
+
+
+    newDoctor.generateOtp();
+    await newDoctor.save(); 
 
     await sendOtpEmailToDoctor(newDoctor, randomPassword);
 

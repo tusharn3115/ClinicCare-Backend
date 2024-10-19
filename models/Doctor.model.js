@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import bcrypt from "bcryptjs"; // Make sure to import bcrypt
 
 const doctorSchema = new mongoose.Schema(
   {
@@ -20,7 +21,6 @@ const doctorSchema = new mongoose.Schema(
       trim: true,
       index: true,
     },
-
     password: {
       type: String,
     },
@@ -87,11 +87,45 @@ const doctorSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    otp: {
+      type: String,
+    },
+    expiredOtpAt: {
+      type: Date,
+    },
+    tokenVersion: {
+      type: Number,
+      default: 0,
+    },
   },
   {
     timestamps: true,
   }
 );
+
+// Generate OTP (you can modify the logic as per your requirements)
+doctorSchema.methods.generateOtp = function() {
+  const otp = Math.floor(100000 + Math.random() * 900000).toString(); 
+  this.otp = otp;
+  this.expiredOtpAt = new Date(Date.now() + 15 * 60 * 1000); 
+};
+
+// Verify OTP
+doctorSchema.methods.verifyOtp = function(otp) {
+  return this.otp === otp;
+};
+
+// Compare Password
+doctorSchema.methods.comparePassword = async function(candidatePassword) {
+  return await bcrypt.compare(candidatePassword, this.password);
+};
+
+// Hash Password before saving
+doctorSchema.pre("save", async function(next) {
+  if (!this.isModified("password")) return next();
+  this.password = await bcrypt.hash(this.password, 10); 
+  next();
+});
 
 // Create a model from the schema
 const Doctor = mongoose.model("Doctor", doctorSchema);
