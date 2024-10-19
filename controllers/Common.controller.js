@@ -203,7 +203,10 @@ export const LoginApi = async (req, res) => {
 
       return res.status(200).json({
         success: true,
-        message: "OTP has been sent to your email for verification.",
+        role:"admin",
+        id: user._id,
+        role: role,
+        message: "OTP has been sent to your email for account login.",
         email: user.email,
       });
     } else {
@@ -239,6 +242,9 @@ export const LoginApi = async (req, res) => {
       return res.status(200).json({
         success: true,
         token,
+        id: user._id,
+        email: user.email,
+        role: role,
         message: `${role.charAt(0).toUpperCase() + role.slice(1)} logged in successfully`,
       });
     }
