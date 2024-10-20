@@ -28,7 +28,6 @@ const doctorSchema = new mongoose.Schema(
     },
     licenseNumber: {
       type: String,
-      unique: true,
     },
     gender: {
       type: String,
