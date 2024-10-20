@@ -7,7 +7,7 @@ import { app } from "./app.js";
 const server = express(); 
 
 const corsOptions = {
-  origin: "http://localhost:5173",
+  origin: ["http://localhost:5173","https://clinic-care-three.vercel.app"],
   methods: "GET,HEAD,PUT,PATCH,POST,DELETE",
   credentials: true,
 };
