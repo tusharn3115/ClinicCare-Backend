@@ -149,10 +149,10 @@ export const LoginApi = async (req, res) => {
     let user;
     let role;
 
+
     user = await Admin.findOne({ email });
     role = "admin";
 
-    // If not found, check if the user is a doctor
     if (!user) {
       user = await Doctor.findOne({ email });
       role = "doctor";
@@ -164,7 +164,6 @@ export const LoginApi = async (req, res) => {
         });
       }
 
-      // If not found, check if the user is a regular user
       if (!user) {
         user = await User.findOne({ email });
         role = "user";
@@ -176,7 +175,6 @@ export const LoginApi = async (req, res) => {
           });
         }
 
-        // If no user is found at all
         if (!user) {
           return res.status(404).json({
             success: false,
@@ -186,7 +184,7 @@ export const LoginApi = async (req, res) => {
       }
     }
 
-    // Verify the password using the comparePassword method
+ 
     const isMatch = await user.comparePassword(password);
     if (!isMatch) {
       return res.status(400).json({
@@ -195,7 +193,7 @@ export const LoginApi = async (req, res) => {
       });
     }
 
-    // Admin OTP-based login
+
     if (role === "admin") {
       user.generateOtp();
       await user.save();
@@ -203,18 +201,16 @@ export const LoginApi = async (req, res) => {
 
       return res.status(200).json({
         success: true,
-        role:"admin",
+        role: "admin",
         id: user._id,
-        role: role,
         message: "OTP has been sent to your email for account login.",
         email: user.email,
       });
     } else {
-      // For doctor and user, update the last active time
+
       user.lastActiveAt = Date.now();
       await user.save();
 
-      // Generate the JWT token
       const token = jwt.sign(
         {
           id: user._id,
@@ -226,19 +222,24 @@ export const LoginApi = async (req, res) => {
         { expiresIn: "1d" }
       );
 
-      // Set the token as an HttpOnly cookie
-      res.cookie("accessToken", token, {
-        httpOnly: true,       // Can't be accessed via JavaScript
-        secure: process.env.NODE_ENV === "production",  // Ensures cookie is sent only over HTTPS in production
-        sameSite: "strict",   // Prevents CSRF attacks
-        maxAge: 24 * 60 * 60 * 1000, // Cookie expires in 1 day
+      const isProduction = process.env.NODE_ENV === 'production';
+
+      res.cookie('accessToken', token, {
+        httpOnly: true,
+        secure: isProduction,      // 'false' for local development, 'true' in production (HTTPS)
+        sameSite: 'none',          // Required for cross-origin cookies
+        maxAge: 24 * 60 * 60 * 1000,  // 1 day expiration
+        path: '/',                 // Cookie is available for the entire domain
       });
+
+ 
       res.cookie('loginState', true, {
-        httpOnly: false,    
-        secure: process.env.NODE_ENV === 'production', 
-        sameSite: 'strict', 
+        httpOnly: false,
+        secure: isProduction,  
+        sameSite: 'none',  
         maxAge: 24 * 60 * 60 * 1000, 
       });
+
       return res.status(200).json({
         success: true,
         token,
@@ -257,7 +258,6 @@ export const LoginApi = async (req, res) => {
     });
   }
 };
-
 
 export const verifyOtpForLoginApi = async (req, res) => {
   const { email, otp } = req.body;
