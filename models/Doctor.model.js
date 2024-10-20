@@ -20,6 +20,7 @@ const doctorSchema = new mongoose.Schema(
       unique: true,
       trim: true,
       index: true,
+      sparse: true,
     },
     password: {
       type: String,
