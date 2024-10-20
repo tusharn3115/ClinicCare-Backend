@@ -215,23 +215,9 @@ export const LoginApi = async (req, res) => {
         { expiresIn: "1d" }
       );
 
-      const isProduction = process.env.NODE_ENV === "production";
-
-      res.cookie("accessToken", token, {
-        httpOnly: true,
-        secure: true,
-        sameSite: "None",
-        maxAge: 24 * 60 * 60 * 1000,
-      });
-
-      res.cookie("loginState", true, {
-        sameSite: "None",
-        maxAge: 24 * 60 * 60 * 1000,
-      });
-
       return res.status(200).json({
         success: true,
-        token,
+        token, // Return the token in the response
         id: user._id,
         email: user.email,
         role: role,
@@ -247,7 +233,6 @@ export const LoginApi = async (req, res) => {
     });
   }
 };
-
 export const verifyOtpForLoginApi = async (req, res) => {
   const { email, otp } = req.body;
 
@@ -315,26 +300,12 @@ export const verifyOtpForLoginApi = async (req, res) => {
 
     await admin.save();
 
-    // Set the token as an HttpOnly cookie
-    res.cookie("accessToken", token, {
-      httpOnly: true, // Prevent JavaScript from accessing the cookie
-      secure: process.env.NODE_ENV === "production", // Ensure cookie is only sent over HTTPS in production
-      sameSite: "strict", // Prevents CSRF attacks
-      maxAge: 24 * 60 * 60 * 1000, // 1 day expiration
-    });
-
-    res.cookie("loginState", true, {
-      httpOnly: false,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      maxAge: 24 * 60 * 60 * 1000,
-    });
-
+    // Return the token directly in the response instead of setting cookies
     return res.status(200).json({
       success: true,
       message: "Login successful.",
       role: "admin",
-      token,
+      token, // Return the token in the response
       permission: admin.permission,
     });
   } catch (error) {
