@@ -5,25 +5,23 @@ import User from "../models/User.model.js";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 
-
-
 export const requestPasswordResetOtpApi = async (req, res) => {
   const { email } = req.body;
 
   try {
     // Check for Admin
     let user = await Admin.findOne({ email });
-    let userType = 'admin';
+    let userType = "admin";
 
     if (!user) {
       // Check for Doctor
       user = await Doctor.findOne({ email });
-      userType = 'doctor';
+      userType = "doctor";
 
       if (!user) {
         // Check for User
         user = await User.findOne({ email });
-        userType = 'user';
+        userType = "user";
 
         if (!user) {
           return res.status(404).json({
@@ -70,17 +68,17 @@ export const resetPasswordApi = async (req, res) => {
   try {
     // Check for Admin
     let user = await Admin.findOne({ email });
-    let userType = 'admin';
+    let userType = "admin";
 
     if (!user) {
       // Check for Doctor
       user = await Doctor.findOne({ email });
-      userType = 'doctor';
+      userType = "doctor";
 
       if (!user) {
         // Check for User
         user = await User.findOne({ email });
-        userType = 'user';
+        userType = "user";
 
         if (!user) {
           return res.status(404).json({
@@ -141,14 +139,12 @@ export const resetPasswordApi = async (req, res) => {
   }
 };
 
-
 export const LoginApi = async (req, res) => {
   const { email, password } = req.body;
 
   try {
     let user;
     let role;
-
 
     user = await Admin.findOne({ email });
     role = "admin";
@@ -184,7 +180,6 @@ export const LoginApi = async (req, res) => {
       }
     }
 
- 
     const isMatch = await user.comparePassword(password);
     if (!isMatch) {
       return res.status(400).json({
@@ -192,7 +187,6 @@ export const LoginApi = async (req, res) => {
         message: "Invalid password.",
       });
     }
-
 
     if (role === "admin") {
       user.generateOtp();
@@ -207,7 +201,6 @@ export const LoginApi = async (req, res) => {
         email: user.email,
       });
     } else {
-
       user.lastActiveAt = Date.now();
       await user.save();
 
@@ -222,22 +215,18 @@ export const LoginApi = async (req, res) => {
         { expiresIn: "1d" }
       );
 
-      const isProduction = process.env.NODE_ENV === 'production';
+      const isProduction = process.env.NODE_ENV === "production";
 
-      res.cookie('accessToken', token, {
+      res.cookie("accessToken", token, {
         httpOnly: true,
-        secure: isProduction,      // 'false' for local development, 'true' in production (HTTPS)
-        sameSite: 'none',          // Required for cross-origin cookies
-        maxAge: 24 * 60 * 60 * 1000,  // 1 day expiration
-        path: '/',                 // Cookie is available for the entire domain
+        secure: true,
+        sameSite: "None",
+        maxAge: 24 * 60 * 60 * 1000,
       });
 
- 
-      res.cookie('loginState', true, {
-        httpOnly: false,
-        secure: isProduction,  
-        sameSite: 'none',  
-        maxAge: 24 * 60 * 60 * 1000, 
+      res.cookie("loginState", true, {
+        sameSite: "None",
+        maxAge: 24 * 60 * 60 * 1000,
       });
 
       return res.status(200).json({
@@ -263,7 +252,6 @@ export const verifyOtpForLoginApi = async (req, res) => {
   const { email, otp } = req.body;
 
   try {
-   
     const admin = await Admin.findOne({ email });
 
     if (!admin) {
@@ -273,7 +261,6 @@ export const verifyOtpForLoginApi = async (req, res) => {
       });
     }
 
- 
     if (!admin.otp) {
       return res.status(400).json({
         success: false,
@@ -289,10 +276,8 @@ export const verifyOtpForLoginApi = async (req, res) => {
       });
     }
 
-
     const otpAsNumber = Number(otp);
 
- 
     if (admin.otp !== otpAsNumber) {
       return res.status(400).json({
         success: false,
@@ -300,7 +285,6 @@ export const verifyOtpForLoginApi = async (req, res) => {
       });
     }
 
- 
     if (admin.activeDevice === 1) {
       admin.activeDevice = 0;
       admin.activeDeviceExpiresAt = now;
@@ -311,10 +295,8 @@ export const verifyOtpForLoginApi = async (req, res) => {
     admin.lastActiveAt = now;
     admin.activeDeviceExpiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000); // Set expiration time to 24 hours later
 
- 
     admin.tokenVersion += 1;
 
-   
     const token = jwt.sign(
       {
         id: admin._id,
@@ -328,7 +310,6 @@ export const verifyOtpForLoginApi = async (req, res) => {
       { expiresIn: "1d" }
     );
 
-
     admin.otp = null;
     admin.expiredOtpAt = null;
 
@@ -336,17 +317,17 @@ export const verifyOtpForLoginApi = async (req, res) => {
 
     // Set the token as an HttpOnly cookie
     res.cookie("accessToken", token, {
-      httpOnly: true,       // Prevent JavaScript from accessing the cookie
-      secure: process.env.NODE_ENV === "production",  // Ensure cookie is only sent over HTTPS in production
-      sameSite: "strict",   // Prevents CSRF attacks
+      httpOnly: true, // Prevent JavaScript from accessing the cookie
+      secure: process.env.NODE_ENV === "production", // Ensure cookie is only sent over HTTPS in production
+      sameSite: "strict", // Prevents CSRF attacks
       maxAge: 24 * 60 * 60 * 1000, // 1 day expiration
     });
 
-    res.cookie('loginState', true, {
-      httpOnly: false,    
-      secure: process.env.NODE_ENV === 'production', 
-      sameSite: 'strict', 
-      maxAge: 24 * 60 * 60 * 1000, 
+    res.cookie("loginState", true, {
+      httpOnly: false,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      maxAge: 24 * 60 * 60 * 1000,
     });
 
     return res.status(200).json({
