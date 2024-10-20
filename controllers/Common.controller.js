@@ -215,14 +215,21 @@ export const LoginApi = async (req, res) => {
         { expiresIn: "1d" }
       );
 
-      return res.status(200).json({
+      // Check if the user is a doctor and return isVerified
+      const response = {
         success: true,
         token, // Return the token in the response
         id: user._id,
         email: user.email,
         role: role,
         message: `${role.charAt(0).toUpperCase() + role.slice(1)} logged in successfully`,
-      });
+      };
+
+      if (role === "doctor") {
+        response.isVerified = user.isVerified; // Include isVerified for doctors
+      }
+
+      return res.status(200).json(response);
     }
   } catch (error) {
     console.error(error);
