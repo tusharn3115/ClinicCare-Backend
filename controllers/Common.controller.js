@@ -104,13 +104,15 @@ export const resetPasswordApi = async (req, res) => {
       });
     }
 
-    if (!user.verifyOtp(otp)) {
+    // Verify OTP as string comparison to avoid issues with number conversion
+    if (user.otp !== otp) {
       return res.status(400).json({
         success: false,
         message: "Invalid OTP.",
       });
     }
 
+    // Check if the new password is the same as the old password
     const isSamePassword = await user.comparePassword(password); // Ensure you have this method in your models
     if (isSamePassword) {
       return res.status(400).json({
@@ -119,10 +121,13 @@ export const resetPasswordApi = async (req, res) => {
       });
     }
 
+    // Hash the new password and update user info
     user.password = await bcrypt.hash(password, 10); // Hash the new password
-    user.otp = null;
-    user.expiredOtpAt = null;
+    user.otp = null; // Clear OTP after successful password reset
+    user.expiredOtpAt = null; // Clear OTP expiration time
     await user.save();
+
+    // Optionally, send a success email/notification after password reset
     await sendOtpEmailCommon(user, "reset-password-success");
 
     return res.status(200).json({
