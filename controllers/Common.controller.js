@@ -64,7 +64,7 @@ export const requestPasswordResetOtpApi = async (req, res) => {
 
 export const resetPasswordApi = async (req, res) => {
   const { email, otp, password } = req.body;
-console.log(email,otp,password)
+
   try {
     // Check for Admin
     let user = await Admin.findOne({ email });
