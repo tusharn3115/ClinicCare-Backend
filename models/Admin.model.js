@@ -49,7 +49,7 @@ const adminSchema = new mongoose.Schema(
       default: null,
     },
     otp: {
-      type: Number,
+      type: String,
       default: null,
     },
     expiredOtpAt: {

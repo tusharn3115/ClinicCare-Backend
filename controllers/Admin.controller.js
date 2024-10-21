@@ -91,15 +91,15 @@ export const verifyAdminAccountOtpApi = async (req, res) => {
       });
     }
 
-    // Convert the otp from the request and admin's stored OTP to numbers for comparison
-    if (parseInt(admin.otp, 10) !== parseInt(otp, 10)) {
+    // Compare OTPs as strings
+    if (admin.otp !== otp) {
       return res.status(400).json({
         success: false,
         message: "Incorrect OTP. Please try again.",
       });
     }
 
-    if (admin.permission == "all") {
+    if (admin.permission === "all") {
       admin.isSuperAdmin = true;
     }
     admin.isVerified = true;
@@ -113,7 +113,11 @@ export const verifyAdminAccountOtpApi = async (req, res) => {
       message: "OTP verified successfully. Admin account is now verified.",
     });
   } catch (error) {
-    return res.status(500).json({ success: false, message: "Server error.", error: error.message });
+    return res.status(500).json({
+      success: false,
+      message: "Server error.",
+      error: error.message,
+    });
   }
 };
 

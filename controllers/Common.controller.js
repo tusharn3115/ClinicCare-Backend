@@ -104,7 +104,7 @@ export const resetPasswordApi = async (req, res) => {
       });
     }
 
-    // Verify OTP as string comparison to avoid issues with number conversion
+    // Verify OTP as string comparison
     if (user.otp !== otp) {
       return res.status(400).json({
         success: false,
@@ -113,7 +113,7 @@ export const resetPasswordApi = async (req, res) => {
     }
 
     // Check if the new password is the same as the old password
-    const isSamePassword = await user.comparePassword(password); // Ensure you have this method in your models
+    const isSamePassword = await user.comparePassword(password);
     if (isSamePassword) {
       return res.status(400).json({
         success: false,
@@ -245,6 +245,9 @@ export const LoginApi = async (req, res) => {
     });
   }
 };
+
+
+
 export const verifyOtpForLoginApi = async (req, res) => {
   const { email, otp } = req.body;
 
@@ -273,9 +276,8 @@ export const verifyOtpForLoginApi = async (req, res) => {
       });
     }
 
-    const otpAsNumber = Number(otp);
-
-    if (admin.otp !== otpAsNumber) {
+    // Compare the OTP as strings
+    if (admin.otp !== otp) {
       return res.status(400).json({
         success: false,
         message: "Invalid OTP.",
@@ -312,7 +314,7 @@ export const verifyOtpForLoginApi = async (req, res) => {
 
     await admin.save();
 
-    // Return the token directly in the response instead of setting cookies
+    // Return the token directly in the response
     return res.status(200).json({
       success: true,
       message: "Login successful.",
