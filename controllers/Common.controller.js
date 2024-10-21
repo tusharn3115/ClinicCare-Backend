@@ -64,7 +64,7 @@ export const requestPasswordResetOtpApi = async (req, res) => {
 
 export const resetPasswordApi = async (req, res) => {
   const { email, otp, password } = req.body;
-
+console.log(email,otp,password)
   try {
     // Check for Admin
     let user = await Admin.findOne({ email });
@@ -122,7 +122,7 @@ export const resetPasswordApi = async (req, res) => {
     }
 
     // Hash the new password and update user info
-    user.password = await bcrypt.hash(password, 10); // Hash the new password
+    user.password = password; // Hash the new password
     user.otp = null; // Clear OTP after successful password reset
     user.expiredOtpAt = null; // Clear OTP expiration time
     await user.save();
