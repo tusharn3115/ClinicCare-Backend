@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { handleOtpGenerationAdmin, handleVerifiedAdmin, sendOtpEmailToDoctor } from "../handlers/Admin.handler.js";
 import Admin from "../models/Admin.model.js";
 import Doctor from "../models/Doctor.model.js";
+import User from "../models/User.model.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { completedDoctorAccountTemplate, rejectedDoctorAccountTemplate, bannedDoctorAccountTemplate } from "../utils/EmailTemplate/OtpTemplateTheme.js";
 import { sendEmail } from "../utils/SendEmail.js";
@@ -12,23 +13,34 @@ export const createAdminAccountApi = async (req, res) => {
   const { name, email, mobile, password, permission } = req.body;
 
   try {
-    const existingAdmin = await Admin.findOne({ $or: [{ email }, { mobile }] });
+    const existingEmail = await Promise.all([
+      Admin.findOne({ email }),
+      User.findOne({ email }),
+      Doctor.findOne({ email }),
+    ]);
 
-    // If admin exists
+    if (existingEmail.some(doc => doc)) {
+      return res.status(400).json({
+        success: false,
+        message: "This email is already associated with another account.",
+      });
+    }
+
+    // Check if any admin exists with the same mobile number
+    const existingAdmin = await Admin.findOne({ mobile });
+
     if (existingAdmin) {
       if (existingAdmin.isVerified) {
-        // Return this message if admin is verified
         return res.status(400).json({
           success: false,
-          message: "Admin already exists with this email or mobile number.",
+          message: "Admin already exists with this mobile number.",
         });
       } else {
-        // If admin is not verified, regenerate OTP for verification
         return handleOtpGenerationAdmin(existingAdmin, res, true);
       }
     }
 
-    // Create new admin if no existing admin is found
+    // Create new admin if no existing email or mobile conflict is found
     const newAdmin = new Admin({
       name,
       email,
@@ -158,15 +170,20 @@ export const createDoctorApi = async (req, res) => {
         message: "You don't have permission to create a doctor.",
       });
     }
+    const existingEmail = await Promise.all([
+      Admin.findOne({ email }),
+      User.findOne({ email }),
+      Doctor.findOne({ email }),
+    ]);
 
-    // Check if a doctor with the provided email already exists
-    const existingDoctor = await Doctor.findOne({ email });
-    if (existingDoctor) {
+    if (existingEmail.some(doc => doc)) {
       return res.status(400).json({
         success: false,
         message: "Doctor with this email already exists.",
       });
     }
+
+  
 
     // Generate a random password
     const randomNumber = Math.floor(1000 + Math.random() * 9000);
