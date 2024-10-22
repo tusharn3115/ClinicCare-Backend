@@ -345,3 +345,25 @@ export const changeDoctorStatusApi = asyncHandler(async (req, res) => {
     });
   }
 });
+
+
+
+// change password
+export const adminChangePassword=asyncHandler(async(req,res)=>{
+  try {
+    console.log(req.user)
+    const adminRoles = req.user.permission; 
+    if (!adminRoles.includes("all") && !adminRoles.includes("update")) {
+      return res.status(403).json({
+        success: false,
+        message: "You do not have permission to change doctor status.",
+      });
+    }
+    return res.status(200).json({
+      success: false,
+      message: "success",
+    });
+  } catch (error) {
+    
+  }
+})

@@ -85,4 +85,10 @@ router.route("/doctors/review-doctor-application/:id").patch(
   },
   changeDoctorStatusApi
 );
+
+// change password
+router.route("/change-password/:id").patch(
+  AdminVerifyMiddleware,
+  getDoctorByIdAdminApi
+);
 export default router;
