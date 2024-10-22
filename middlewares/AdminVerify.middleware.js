@@ -15,19 +15,27 @@ export const AdminVerifyMiddleware = asyncHandler(async (req, res, next) => {
     const user = await Admin.findById(decodedToken?.id).select("_id email mobile permission name isVerified tokenVersion");
 
     if (!user) {
-      return res.status(401).json({ status:false,message: "Unauthorized request: Admin not found" });
+      return res.status(401).json({ status:false, message: "Unauthorized request: Admin not found" });
     }
+
     if (!user.isVerified) {
       return res.status(401).json({status:false, message: "Please verify your admin account" });
     }
 
+    if (decodedToken.role !== "admin") {
+      return res.status(401).json({ status: false, message: "Unauthorized request: Admin access is required to access this request." });
+    }
+
     if (decodedToken.tokenVersion !== user.tokenVersion) {
       return res.status(401).json({
-        status:false,message: "Unauthorized request: Token is invalid due to a new login session",
+        status: false,
+        message: "Unauthorized request: Token is invalid due to a new login session",
       });
     }
 
-    req.user = user;
+    // Add role 'admin' to req.user
+    req.user = { ...user.toObject(), role: decodedToken.role };
+
     next();
   } catch (error) {
     if (error instanceof jwt.TokenExpiredError) {
@@ -36,6 +44,6 @@ export const AdminVerifyMiddleware = asyncHandler(async (req, res, next) => {
     if (error instanceof jwt.JsonWebTokenError) {
       return res.status(401).json({ status: false, message: "Invalid access token" });
     }
-    return res.status(401).json({ status:false,message: error.message || "Unauthorized request" });
+    return res.status(401).json({ status: false, message: error.message || "Unauthorized request" });
   }
 });

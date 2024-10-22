@@ -1,5 +1,5 @@
 import jwt from "jsonwebtoken";
-import Doctor from "../models/Doctor.model.js"; 
+import Doctor from "../models/Doctor.model.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 
 export const DoctorVerifyMiddleware = asyncHandler(async (req, res, next) => {
@@ -12,15 +12,19 @@ export const DoctorVerifyMiddleware = asyncHandler(async (req, res, next) => {
 
     const decodedToken = jwt.verify(token, process.env.JWT_SECRET);
 
-    const user = await Doctor.findById(decodedToken?.id).select("_id email mobile name isVerified");
+    // Fetch doctor based on the decoded token
+    const user = await Doctor.findById(decodedToken?.id).select("_id email tokenVersion name isVerified");
 
     if (!user) {
       return res.status(401).json({ status: false, message: "Unauthorized request: Doctor not found" });
     }
-    // if (!user.isVerified) {
-    //   return res.status(401).json({ status: false, message: "Please verify your doctor account" });
-    // }
 
+    // Check if the token has the "doctor" role
+    if (decodedToken.role !== "doctor") {
+      return res.status(401).json({ status: false, message: "Unauthorized request: Doctor access is required to access this request." });
+    }
+
+    // Check token version consistency to prevent using outdated tokens
     if (decodedToken.tokenVersion !== user.tokenVersion) {
       return res.status(401).json({
         status: false,
@@ -28,7 +32,8 @@ export const DoctorVerifyMiddleware = asyncHandler(async (req, res, next) => {
       });
     }
 
-    req.user = user; 
+    // Add role information to req.user as "doctor"
+    req.user = { ...user.toObject(), role: decodedToken.role };
     next();
   } catch (error) {
     if (error instanceof jwt.TokenExpiredError) {

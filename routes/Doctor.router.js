@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { validationResult } from "express-validator";
 import { DoctorVerifyMiddleware } from "../middlewares/DoctorVerifyMiddleware.js";
-import { uploadDoctorPersonalDetailsApi, uploadDoctorQualificationDetailsApi, uploadFilesDocumentApi } from "../controllers/Doctor.controller.js";
+import { getMyselfDoctor, uploadDoctorPersonalDetailsApi, uploadDoctorQualificationDetailsApi, uploadFilesDocumentApi } from "../controllers/Doctor.controller.js";
 import { doctorPersonalUpdateValidator, doctorQualificationUpdateValidator } from "../validators/Doctor.validator.js";
 import {upload} from "../middlewares/multer.middleware.js"
 const router = Router();
@@ -48,4 +48,6 @@ router.route("/upload-files-documents").post(
     uploadFilesDocumentApi
   );
 
+
+  router.route("/get-me-doctor").get(  DoctorVerifyMiddleware,getMyselfDoctor)
 export default router;
