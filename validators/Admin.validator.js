@@ -63,11 +63,21 @@ export const adminCreateDoctorValidation = [
 ];
 
 export const validateChangeDoctorStatus = [
-  body("newStatus")
-    .isIn(['rejected', 'completed', 'banned'])
-    .withMessage("Invalid status. Valid statuses are 'rejected', 'completed', and 'banned'."),
-  body("adminMessage")
-    .optional() 
-    .isString()
-    .withMessage("Admin message must be a string."),
+  body("newStatus").isIn(["rejected", "completed", "banned"]).withMessage("Invalid status. Valid statuses are 'rejected', 'completed', and 'banned'."),
+  body("adminMessage").optional().isString().withMessage("Admin message must be a string."),
+];
+
+export const adminChangePasswordForAllValidation = [
+  body("password")
+    .isLength({ min: 5 })
+    .withMessage("Password must be at least 5 characters long.")
+    .matches(/[A-Z]/)
+    .withMessage("Password must contain at least one uppercase letter.")
+    .matches(/[a-z]/)
+    .withMessage("Password must contain at least one lowercase letter.")
+    .matches(/[0-9]/)
+    .withMessage("Password must contain at least one number.")
+    .matches(/[\W_]/)
+    .withMessage("Password must contain at least one special character.")
+    .trim(),
 ];

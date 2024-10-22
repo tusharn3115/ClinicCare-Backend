@@ -1,13 +1,26 @@
 import { Router } from "express";
 import { validationResult } from "express-validator";
-import { changeDoctorStatusApi, createAdminAccountApi, createDoctorApi, getAllSubmittedDocumentsApi, getDoctorByIdAdminApi, resendOtpAdminCreateApi, verifyAdminAccountOtpApi } from "../controllers/Admin.controller.js";
+import {
+  adminChangePasswordApi,
+  changeDoctorStatusApi,
+  createAdminAccountApi,
+  createDoctorApi,
+  getAllSubmittedDocumentsApi,
+  getDoctorByIdAdminApi,
+  resendOtpAdminCreateApi,
+  verifyAdminAccountOtpApi,
+} from "../controllers/Admin.controller.js";
 import { AdminVerifyMiddleware } from "../middlewares/AdminVerify.middleware.js";
-import { adminCreateDoctorValidation, adminOtpResendOtpValidation, adminOtpVerificationValidation, adminRegisterValidation, validateChangeDoctorStatus } from "../validators/Admin.validator.js";
+import {
+  adminChangePasswordForAllValidation,
+  adminCreateDoctorValidation,
+  adminOtpResendOtpValidation,
+  adminOtpVerificationValidation,
+  adminRegisterValidation,
+  validateChangeDoctorStatus,
+} from "../validators/Admin.validator.js";
 
 const router = Router();
-
-
-
 
 router.route("/create-account").post(
   adminRegisterValidation,
@@ -20,8 +33,6 @@ router.route("/create-account").post(
   },
   createAdminAccountApi
 );
-
-
 
 router.route("/otp-verification").patch(
   adminOtpVerificationValidation,
@@ -47,10 +58,9 @@ router.route("/admin-account-resend-otp").patch(
   resendOtpAdminCreateApi
 );
 
-
-
 router.route("/create-doctor").post(
-  AdminVerifyMiddleware,adminCreateDoctorValidation,
+  AdminVerifyMiddleware,
+  adminCreateDoctorValidation,
   (req, res, next) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
@@ -61,21 +71,15 @@ router.route("/create-doctor").post(
   createDoctorApi
 );
 
-
 // get all submitted data api
 
-router.route("/doctors/submitted").get(
-  AdminVerifyMiddleware,
-  getAllSubmittedDocumentsApi
-);
+router.route("/doctors/submitted").get(AdminVerifyMiddleware, getAllSubmittedDocumentsApi);
 
-router.route("/doctors/submitted/:id").get(
-  AdminVerifyMiddleware,
-  getDoctorByIdAdminApi
-);
+router.route("/doctors/submitted/:id").get(AdminVerifyMiddleware, getDoctorByIdAdminApi);
 // update status of application
 router.route("/doctors/review-doctor-application/:id").patch(
-  AdminVerifyMiddleware,validateChangeDoctorStatus,
+  AdminVerifyMiddleware,
+  validateChangeDoctorStatus,
   (req, res, next) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
@@ -89,6 +93,14 @@ router.route("/doctors/review-doctor-application/:id").patch(
 // change password
 router.route("/change-password/:id").patch(
   AdminVerifyMiddleware,
-  getDoctorByIdAdminApi
+  adminChangePasswordForAllValidation,
+  (req, res, next) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ success: false, message: errors.array() });
+    }
+    next();
+  },
+  adminChangePasswordApi
 );
 export default router;

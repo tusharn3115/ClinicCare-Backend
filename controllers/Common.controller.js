@@ -151,9 +151,11 @@ export const LoginApi = async (req, res) => {
     let user;
     let role;
 
+    // Check for admin
     user = await Admin.findOne({ email });
     role = "admin";
 
+    // If not admin, check for doctor
     if (!user) {
       user = await Doctor.findOne({ email });
       role = "doctor";
@@ -165,6 +167,7 @@ export const LoginApi = async (req, res) => {
         });
       }
 
+      // If not doctor, check for user
       if (!user) {
         user = await User.findOne({ email });
         role = "user";
@@ -185,6 +188,7 @@ export const LoginApi = async (req, res) => {
       }
     }
 
+    // Compare passwords
     const isMatch = await user.comparePassword(password);
     if (!isMatch) {
       return res.status(400).json({
@@ -193,9 +197,10 @@ export const LoginApi = async (req, res) => {
       });
     }
 
+    // Handle OTP for admin
     if (role === "admin") {
-      user.generateOtp();
-      await user.save();
+      user.generateOtp(); // Generate OTP
+      await user.save(); // Save the admin with the new OTP
       await sendOtpEmailCommon(user, "login-otp");
 
       return res.status(200).json({
@@ -206,35 +211,39 @@ export const LoginApi = async (req, res) => {
         email: user.email,
       });
     } else {
-      user.lastActiveAt = Date.now();
-      await user.save();
+      // Increment tokenVersion for doctor and user
+      user.tokenVersion += 1; // Increment tokenVersion
+      user.lastActiveAt = Date.now(); // Update last active time
+      await user.save(); // Save the updated user
 
+      // Generate new JWT with incremented tokenVersion
       const token = jwt.sign(
         {
           id: user._id,
           email: user.email,
           role: role,
-          tokenVersion: user.tokenVersion,
+          tokenVersion: user.tokenVersion, // Updated tokenVersion
         },
         process.env.JWT_SECRET,
-        { expiresIn: "1d" }
+        { expiresIn: "1d" } // Token expiration
       );
 
-      // Check if the user is a doctor and return isVerified
+      // Prepare response
       const response = {
         success: true,
-        token, // Return the token in the response
+        token, // Return the token
         id: user._id,
         email: user.email,
         role: role,
         message: `${role.charAt(0).toUpperCase() + role.slice(1)} logged in successfully`,
       };
 
+      // Include isVerified if the user is a doctor
       if (role === "doctor") {
-        response.isVerified = user.isVerified; // Include isVerified for doctors
+        response.isVerified = user.isVerified;
       }
 
-      return res.status(200).json(response);
+      return res.status(200).json(response); // Send the response
     }
   } catch (error) {
     console.error(error);

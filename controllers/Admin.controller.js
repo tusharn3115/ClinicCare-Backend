@@ -1,11 +1,9 @@
-// const { sendEmail } = require("../../utils/EmailService.js");
-// await sendEmail(user.email, "Account Verification", emailContent);
-import bcrypt from "bcryptjs";
 import { handleOtpGenerationAdmin, handleVerifiedAdmin, sendOtpEmailToDoctor } from "../handlers/Admin.handler.js";
 import Admin from "../models/Admin.model.js";
 import Doctor from "../models/Doctor.model.js";
 import User from "../models/User.model.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
+import mongoose from "mongoose";
 import { completedDoctorAccountTemplate, rejectedDoctorAccountTemplate, bannedDoctorAccountTemplate } from "../utils/EmailTemplate/OtpTemplateTheme.js";
 import { sendEmail } from "../utils/SendEmail.js";
 // create admin account api
@@ -13,13 +11,9 @@ export const createAdminAccountApi = async (req, res) => {
   const { name, email, mobile, password, permission } = req.body;
 
   try {
-    const existingEmail = await Promise.all([
-      Admin.findOne({ email }),
-      User.findOne({ email }),
-      Doctor.findOne({ email }),
-    ]);
+    const existingEmail = await Promise.all([Admin.findOne({ email }), User.findOne({ email }), Doctor.findOne({ email })]);
 
-    if (existingEmail.some(doc => doc)) {
+    if (existingEmail.some((doc) => doc)) {
       return res.status(400).json({
         success: false,
         message: "This email is already associated with another account.",
@@ -174,20 +168,14 @@ export const createDoctorApi = async (req, res) => {
         message: "You don't have permission to create a doctor.",
       });
     }
-    const existingEmail = await Promise.all([
-      Admin.findOne({ email }),
-      User.findOne({ email }),
-      Doctor.findOne({ email }),
-    ]);
+    const existingEmail = await Promise.all([Admin.findOne({ email }), User.findOne({ email }), Doctor.findOne({ email })]);
 
-    if (existingEmail.some(doc => doc)) {
+    if (existingEmail.some((doc) => doc)) {
       return res.status(400).json({
         success: false,
         message: "Doctor with this email already exists.",
       });
     }
-
-  
 
     // Generate a random password
     const randomNumber = Math.floor(1000 + Math.random() * 9000);
@@ -203,9 +191,8 @@ export const createDoctorApi = async (req, res) => {
 
     await newDoctor.save();
 
-
     newDoctor.generateOtp();
-    await newDoctor.save(); 
+    await newDoctor.save();
 
     await sendOtpEmailToDoctor(newDoctor, randomPassword);
 
@@ -247,12 +234,9 @@ export const getAllSubmittedDocumentsApi = asyncHandler(async (req, res) => {
 // only single data fetch
 export const getDoctorByIdAdminApi = asyncHandler(async (req, res) => {
   try {
-    const { id } = req.params; 
-    
+    const { id } = req.params;
 
-    const doctor = await Doctor.findById(id)
-      .select("-password -lastActiveAt -status -newAccountState")
-      .exec();
+    const doctor = await Doctor.findById(id).select("-password -lastActiveAt -status -newAccountState").exec();
 
     if (!doctor) {
       return res.status(404).json({
@@ -346,24 +330,59 @@ export const changeDoctorStatusApi = asyncHandler(async (req, res) => {
   }
 });
 
-
-
 // change password
-export const adminChangePassword=asyncHandler(async(req,res)=>{
+export const adminChangePasswordApi = asyncHandler(async (req, res) => {
   try {
-    console.log(req.user)
-    const adminRoles = req.user.permission; 
+    const { id } = req.params;
+    const adminRoles = req.user.permission;
+    const { password } = req.body;
+
+    if (!id || !password) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide both user ID and new password.",
+      });
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid user ID format.",
+      });
+    }
+
     if (!adminRoles.includes("all") && !adminRoles.includes("update")) {
       return res.status(403).json({
         success: false,
-        message: "You do not have permission to change doctor status.",
+        message: "You do not have permission to change user password.",
       });
     }
+
+    const [doctor, admin, user] = await Promise.all([Doctor.findById(id), Admin.findById(id), User.findById(id)]);
+
+    const foundUser = doctor || admin || user;
+
+    if (!foundUser) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found.",
+      });
+    }
+
+
+    foundUser.tokenVersion += 1; 
+    foundUser.password = password; 
+    await foundUser.save(); 
+
     return res.status(200).json({
-      success: false,
-      message: "success",
+      success: true,
+      message: "Password updated successfully.",
     });
   } catch (error) {
-    
+    console.error(error); 
+    return res.status(500).json({
+      success: false,
+      message: "An error occurred while updating the password.",
+    });
   }
-})
+});

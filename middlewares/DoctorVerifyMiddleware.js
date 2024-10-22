@@ -11,17 +11,15 @@ export const DoctorVerifyMiddleware = asyncHandler(async (req, res, next) => {
     }
 
     const decodedToken = jwt.verify(token, process.env.JWT_SECRET);
-
+    // Check if the token has the "doctor" role
+    if (decodedToken.role !== "doctor") {
+      return res.status(401).json({ status: false, message: "Unauthorized request: Doctor access is required to access this request." });
+    }
     // Fetch doctor based on the decoded token
     const user = await Doctor.findById(decodedToken?.id).select("_id email tokenVersion name isVerified");
 
     if (!user) {
       return res.status(401).json({ status: false, message: "Unauthorized request: Doctor not found" });
-    }
-
-    // Check if the token has the "doctor" role
-    if (decodedToken.role !== "doctor") {
-      return res.status(401).json({ status: false, message: "Unauthorized request: Doctor access is required to access this request." });
     }
 
     // Check token version consistency to prevent using outdated tokens

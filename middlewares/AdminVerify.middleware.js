@@ -7,23 +7,22 @@ export const AdminVerifyMiddleware = asyncHandler(async (req, res, next) => {
     const token = req.cookies?.accessToken || req.header("Authorization")?.replace("Bearer ", "");
 
     if (!token) {
-      return res.status(401).json({status:false, message: "Unauthorized request: No token provided" });
+      return res.status(401).json({ status: false, message: "Unauthorized request: No token provided" });
     }
 
     const decodedToken = jwt.verify(token, process.env.JWT_SECRET);
 
+    if (decodedToken.role !== "admin") {
+      return res.status(401).json({ status: false, message: "Unauthorized request: Admin access is required to access this request." });
+    }
     const user = await Admin.findById(decodedToken?.id).select("_id email mobile permission name isVerified tokenVersion");
 
     if (!user) {
-      return res.status(401).json({ status:false, message: "Unauthorized request: Admin not found" });
+      return res.status(401).json({ status: false, message: "Unauthorized request: Admin not found" });
     }
 
     if (!user.isVerified) {
-      return res.status(401).json({status:false, message: "Please verify your admin account" });
-    }
-
-    if (decodedToken.role !== "admin") {
-      return res.status(401).json({ status: false, message: "Unauthorized request: Admin access is required to access this request." });
+      return res.status(401).json({ status: false, message: "Please verify your admin account" });
     }
 
     if (decodedToken.tokenVersion !== user.tokenVersion) {
