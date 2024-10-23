@@ -17,7 +17,43 @@ const getPublicIdFromUrl = (url) => {
 export const uploadDoctorPersonalDetailsApi = asyncHandler(async (req, res) => {
   const { name, gender, mobile, dob, hobbies } = req.body;
   const doctorId = req.user._id;
+
   try {
+    // Fetch the doctor's current application status
+    const doctor = await Doctor.findById(doctorId);
+
+    // Check if doctor exists and the application status
+    if (!doctor) {
+      return res.status(404).json({
+        success: false,
+        message: "Doctor not found.",
+      });
+    }
+
+    const { applicationStatus } = doctor;
+
+    if (applicationStatus === "banned") {
+      return res.status(403).json({
+        success: false,
+        message: "You have reached your limit of verification for your doctor account. Contact admin for more details.",
+      });
+    }
+
+    if (applicationStatus === "submitted") {
+      return res.status(403).json({
+        success: false,
+        message: "Your application is already submitted for verification. You cannot upload files until admin approves.",
+      });
+    }
+
+    if (applicationStatus === "completed") {
+      return res.status(403).json({
+        success: false,
+        message: "Your application is already completed. Please contact the admin to make any file changes.",
+      });
+    }
+
+    // Ensure all required fields are present
     if (!name || !gender || !mobile || !dob || !Array.isArray(hobbies)) {
       return res.status(400).json({
         success: false,
@@ -25,6 +61,7 @@ export const uploadDoctorPersonalDetailsApi = asyncHandler(async (req, res) => {
       });
     }
 
+    // Check if the mobile number is already in use by another doctor
     const existingDoctorWithMobile = await Doctor.findOne({ mobile, _id: { $ne: doctorId } });
     if (existingDoctorWithMobile) {
       return res.status(400).json({
@@ -33,6 +70,7 @@ export const uploadDoctorPersonalDetailsApi = asyncHandler(async (req, res) => {
       });
     }
 
+    // Update the doctor's personal details
     const updatedDoctor = await Doctor.findByIdAndUpdate(
       doctorId,
       {
@@ -45,6 +83,7 @@ export const uploadDoctorPersonalDetailsApi = asyncHandler(async (req, res) => {
       { new: true, runValidators: true }
     );
 
+    // Check if update was successful
     if (!updatedDoctor) {
       return res.status(404).json({
         success: false,
@@ -71,6 +110,41 @@ export const uploadDoctorQualificationDetailsApi = asyncHandler(async (req, res)
   const doctorId = req.user._id;
 
   try {
+    // Fetch the doctor's current application status
+    const doctor = await Doctor.findById(doctorId);
+
+    // Check if doctor exists and the application status
+    if (!doctor) {
+      return res.status(404).json({
+        success: false,
+        message: "Doctor not found.",
+      });
+    }
+
+    const { applicationStatus } = doctor;
+
+    if (applicationStatus === "banned") {
+      return res.status(403).json({
+        success: false,
+        message: "You have reached your limit of verification for your doctor account. Contact admin for more details.",
+      });
+    }
+
+    if (applicationStatus === "submitted") {
+      return res.status(403).json({
+        success: false,
+        message: "Your application is already submitted for verification. You cannot upload files until admin approves.",
+      });
+    }
+
+    if (applicationStatus === "completed") {
+      return res.status(403).json({
+        success: false,
+        message: "Your application is already completed. Please contact the admin to make any file changes.",
+      });
+    }
+
+    // Ensure all required fields are present
     if (!degree || !licenseNumber || !specialization || !experience || !Array.isArray(highlights)) {
       return res.status(400).json({
         success: false,
@@ -78,6 +152,7 @@ export const uploadDoctorQualificationDetailsApi = asyncHandler(async (req, res)
       });
     }
 
+    // Update the doctor's qualification details
     const updatedDoctor = await Doctor.findByIdAndUpdate(
       doctorId,
       {
@@ -90,6 +165,7 @@ export const uploadDoctorQualificationDetailsApi = asyncHandler(async (req, res)
       { new: true, runValidators: true }
     );
 
+    // Check if update was successful
     if (!updatedDoctor) {
       return res.status(404).json({
         success: false,
@@ -140,19 +216,19 @@ export const uploadFilesDocumentApi = asyncHandler(async (req, res) => {
     if (applicationStatus === "submitted") {
       return res.status(403).json({
         success: false,
-        message: "Wait for admin verification. You can't change files until admin approves.",
+        message: "Your application is already submitted for verification. You cannot upload files until admin approves.",
       });
     }
 
     if (applicationStatus === "completed") {
       return res.status(403).json({
         success: false,
-        message: "Contact admin to make file changes.",
+        message: "Your application is already completed. Please contact the admin to make any file changes.",
       });
     }
 
     if (applicationStatus === "rejected") {
-      // Delete old files from Cloudinary
+      // Delete old files from Cloudinary for rejected applications
       await Promise.all([
         cloudinary.v2.uploader.destroy(getPublicIdFromUrl(doctor.profileUrl), { resource_type: "image" }),
         cloudinary.v2.uploader.destroy(getPublicIdFromUrl(doctor.signatureUrl), { resource_type: "image" }),
@@ -606,7 +682,6 @@ export const deleteClinicPhotoApi = asyncHandler(async (req, res) => {
     });
   }
 });
-
 
 export const getMyClinicsApi = asyncHandler(async (req, res) => {
   try {
