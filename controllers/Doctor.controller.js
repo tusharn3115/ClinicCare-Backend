@@ -1,8 +1,10 @@
-import bcrypt from "bcryptjs";
+
 import Doctor from "../models/Doctor.model.js";
+import Clinic from "../models/Clinic.model.js";
+import Services from "../models/Services.model.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { uploadOnCloudinary } from "../utils/Cloudinary.js";
-import cloudinary from "cloudinary"; // Adjust the import if necessary
+import cloudinary from "cloudinary"; 
 import fs from "fs";
 
 const getPublicIdFromUrl = (url) => {
@@ -263,6 +265,63 @@ export const getMyselfDoctor = asyncHandler(async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Error uploading files.",
+      error: error.message,
+    });
+  }
+});
+
+// add clinic
+export const addClinicGeneralDetailsApi = asyncHandler(async (req, res) => {
+  try {
+    const { name, address, contactNumber, lat, long, state, city, country } = req.body;
+    const doctorId = req.user._id;
+    const isVerified = req.user.isVerified;
+    if (!isVerified) {
+      return res.status(400).json({
+        success: false,
+        message: "You have to verify first to add a clinic.",
+      });
+    }
+
+    // find duplicate
+    const existingClinic = await Clinic.findOne({
+      address,
+      state,
+      city,
+      doctorId,//for all
+      country,
+    });
+
+    if (existingClinic) {
+      return res.status(400).json({
+        success: false,
+        message: "A clinic with the same address, state, city, and country already exists.",
+      });
+    }
+
+    const clinic = new Clinic({
+      name,
+      address,
+      contactNumber,
+      state,
+      city,
+      country,
+      lat,
+      long,
+      doctorId,
+    });
+
+    await clinic.save();
+
+    return res.status(201).json({
+      status: 200,
+      message: "Clinic added successfully",
+    });
+  } catch (error) {
+    console.error("Error adding clinic phase 1: ", error);
+    return res.status(500).json({
+      success: false,
+      message: "Error in adding clinic data.",
       error: error.message,
     });
   }

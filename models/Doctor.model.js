@@ -101,7 +101,7 @@ const doctorSchema = new mongoose.Schema(
   }
 );
 
-// Generate OTP (you can modify the logic as per your requirements)
+
 doctorSchema.methods.generateOtp = function () {
   const otp = Math.floor(100000 + Math.random() * 900000).toString();
   this.otp = otp;
