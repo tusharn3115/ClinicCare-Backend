@@ -5,6 +5,7 @@ import {
   addClinicGeneralDetailsApi,
   addClinicWorkingDaysDetailsApi,
   deleteClinicPhotoApi,
+  getMyClinicsApi,
   getMyselfDoctor,
   uploadClinicPhotosApi,
   uploadDoctorPersonalDetailsApi,
@@ -97,5 +98,5 @@ router.route("/clinic/upload-clinic-photos/:clinicId").patch(
 );
 // delete clinic photo
 router.route("/clinic/delete-clinic-photo/:clinicId").patch(DoctorVerifyMiddleware, deleteClinicPhotoApi);
-
+router.route("/clinic/get-my-clinic").get(DoctorVerifyMiddleware,getMyClinicsApi)
 export default router;
