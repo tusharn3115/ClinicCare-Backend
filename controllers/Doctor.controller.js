@@ -194,7 +194,7 @@ export const uploadFilesDocumentApi = asyncHandler(async (req, res) => {
   const uploadedFiles = req.files;
 
   try {
-    // Check the current application status
+    // Check if doctor exists
     const doctor = await Doctor.findById(doctorId);
     if (!doctor) {
       return res.status(404).json({
@@ -203,40 +203,19 @@ export const uploadFilesDocumentApi = asyncHandler(async (req, res) => {
       });
     }
 
-    // Check the application status
+    // Check application status
     const { applicationStatus } = doctor;
-
-    if (applicationStatus === "banned") {
+    if (["banned", "submitted", "completed"].includes(applicationStatus)) {
       return res.status(403).json({
         success: false,
-        message: "You have reached your limit of verification for your doctor account. Contact admin for more details.",
+        message: `Cannot upload files. Your account is ${applicationStatus}. Contact admin for assistance.`,
       });
     }
 
-    if (applicationStatus === "submitted") {
-      return res.status(403).json({
-        success: false,
-        message: "Your application is already submitted for verification. You cannot upload files until admin approves.",
-      });
-    }
+    // Initialize updatedData object
+    const updatedData = {};
 
-    if (applicationStatus === "completed") {
-      return res.status(403).json({
-        success: false,
-        message: "Your application is already completed. Please contact the admin to make any file changes.",
-      });
-    }
-
-    if (applicationStatus === "rejected") {
-      // Delete previous uploaded files on Cloudinary
-      await Promise.all([
-        cloudinary.v2.uploader.destroy(getPublicIdFromUrl(doctor.profileUrl), { resource_type: "image" }),
-        cloudinary.v2.uploader.destroy(getPublicIdFromUrl(doctor.signatureUrl), { resource_type: "image" }),
-        cloudinary.v2.uploader.destroy(getPublicIdFromUrl(doctor.licenseUrl), { resource_type: "image" }),
-        cloudinary.v2.uploader.destroy(getPublicIdFromUrl(doctor.degreeUrl), { resource_type: "image" }),
-      ]);
-    }
-
+    // Check if any files were uploaded
     if (!uploadedFiles || Object.keys(uploadedFiles).length === 0) {
       return res.status(400).json({
         success: false,
@@ -244,21 +223,31 @@ export const uploadFilesDocumentApi = asyncHandler(async (req, res) => {
       });
     }
 
-    const updatedData = {};
+    // Prepare to delete old images from Cloudinary
+    const oldImageUrls = {
+      profileUrl: doctor.profileUrl,
+      signatureUrl: doctor.signatureUrl,
+      licenseUrl: doctor.licenseUrl,
+      degreeUrl: doctor.degreeUrl,
+    };
 
-    // Loop through uploaded files and upload to Cloudinary
+    // Delete old images from Cloudinary
     for (const field in uploadedFiles) {
-      uploadedFiles[field].forEach(async (file) => {
-        const localFilePath = file.path;
-        console.log("Checking file existence at: ", localFilePath);
+      if (oldImageUrls[field]) {
+        const publicId = getPublicIdFromUrl(oldImageUrls[field]); // Get the public ID from the URL
+        await cloudinary.v2.uploader.destroy(publicId); // Delete image by public ID
+      }
+    }
 
-        // Check if the file exists before processing
+    // Loop through uploaded files and handle the uploads
+    for (const field in uploadedFiles) {
+      for (const file of uploadedFiles[field]) {
+        const localFilePath = file.path;
+
         if (fs.existsSync(localFilePath)) {
           try {
-            // Upload the file to Cloudinary
             const uploadResponse = await uploadOnCloudinary(localFilePath);
 
-            // Check the response from Cloudinary
             if (uploadResponse.statusCode !== 200) {
               return res.status(uploadResponse.statusCode).json({
                 success: false,
@@ -266,88 +255,66 @@ export const uploadFilesDocumentApi = asyncHandler(async (req, res) => {
               });
             }
 
-            // Store the uploaded file's URL in the corresponding field
-            switch (field) {
-              case "profileUrl":
-                updatedData.profileUrl = uploadResponse.data.secure_url;
-                break;
-              case "signatureUrl":
-                updatedData.signatureUrl = uploadResponse.data.secure_url;
-                break;
-              case "licenseUrl":
-                updatedData.licenseUrl = uploadResponse.data.secure_url;
-                break;
-              case "degreeUrl":
-                updatedData.degreeUrl = uploadResponse.data.secure_url;
-                break;
-              default:
-                break;
-            }
-
-            // Remove the local file after successful upload
-            if (fs.existsSync(localFilePath)) {
-              fs.unlinkSync(localFilePath);
-              console.log("Local file removed: ", localFilePath);
+            // Update corresponding field in updatedData
+            if (field === "profileUrl") {
+              updatedData.profileUrl = uploadResponse.data.secure_url;
+            } else if (field === "signatureUrl") {
+              updatedData.signatureUrl = uploadResponse.data.secure_url;
+            } else if (field === "licenseUrl") {
+              updatedData.licenseUrl = uploadResponse.data.secure_url;
+            } else if (field === "degreeUrl") {
+              updatedData.degreeUrl = uploadResponse.data.secure_url;
             }
           } catch (error) {
-            console.error("Error during Cloudinary upload or file removal: ", error);
-            throw new Error("Failed to upload file.");
+            console.error("Error during Cloudinary upload: ", error);
+            return res.status(500).json({
+              success: false,
+              message: "Failed to upload files.",
+            });
           }
         } else {
-          console.error("File not found at: ", localFilePath);
           return res.status(404).json({
             success: false,
             message: `File not found: ${localFilePath}`,
           });
         }
-      });
+      }
     }
 
-    // Update the doctor's document with the new file URLs and status
+    // Update doctor with new URLs and change status
     const updatedDoctor = await Doctor.findByIdAndUpdate(
       doctorId,
       { ...updatedData, applicationStatus: "submitted" },
       { new: true, runValidators: true }
     );
 
-    if (!updatedDoctor) {
-      return res.status(404).json({
-        success: false,
-        message: "Doctor not found.",
-      });
-    }
-
     return res.status(200).json({
       success: true,
-      message: "Files uploaded and URLs stored successfully. Application status updated. Please wait for a day for admin approval.",
+      message: "Files uploaded successfully. Application status updated.",
     });
   } catch (error) {
     console.error("Error uploading files: ", error);
     return res.status(500).json({
       success: false,
       message: "Error uploading files.",
-      error: error.message,
     });
   } finally {
-    // Cleanup any leftover files in the 'public/temp/' directory
+    // Cleanup local files after processing
     for (const field in uploadedFiles) {
-      if (uploadedFiles[field]) {
-        uploadedFiles[field].forEach((file) => {
-          const localFilePath = file.path;
-          if (fs.existsSync(localFilePath)) {
-            try {
-              fs.unlinkSync(localFilePath);
-              console.log("Cleaned up file in finally block: ", localFilePath);
-            } catch (error) {
-              console.error("Error removing file in finally block: ", error);
-            }
+      for (const file of uploadedFiles[field]) {
+        const localFilePath = file.path;
+        if (fs.existsSync(localFilePath)) {
+          try {
+            fs.unlinkSync(localFilePath);
+            console.log("Removed file: ", localFilePath);
+          } catch (error) {
+            console.error("Error removing file: ", error);
           }
-        });
+        }
       }
     }
   }
 });
-
 
 // get my details
 export const getMyselfDoctor = asyncHandler(async (req, res) => {
