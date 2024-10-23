@@ -1,11 +1,20 @@
 import { Router } from "express";
 import { validationResult } from "express-validator";
 import { DoctorVerifyMiddleware } from "../middlewares/DoctorVerifyMiddleware.js";
-import { addClinicGeneralDetailsApi, getMyselfDoctor, uploadDoctorPersonalDetailsApi, uploadDoctorQualificationDetailsApi, uploadFilesDocumentApi } from "../controllers/Doctor.controller.js";
-import { clinicPhase1Validator, doctorPersonalUpdateValidator, doctorQualificationUpdateValidator } from "../validators/Doctor.validator.js";
+import {
+  addClinicGeneralDetailsApi,
+  addClinicWorkingDaysDetailsApi,
+  deleteClinicPhotoApi,
+  getMyselfDoctor,
+  uploadClinicPhotosApi,
+  uploadDoctorPersonalDetailsApi,
+  uploadDoctorQualificationDetailsApi,
+  uploadFilesDocumentApi,
+} from "../controllers/Doctor.controller.js";
+import { clinicPhase1Validator, clinicPhase2Validator, doctorPersonalUpdateValidator, doctorQualificationUpdateValidator } from "../validators/Doctor.validator.js";
 import { upload } from "../middlewares/multer.middleware.js";
+import { uploadMultiple } from "../middlewares/multerMultiple.middleware.js";
 const router = Router();
-
 // update personal general details
 router.route("/update-personal-details").patch(
   DoctorVerifyMiddleware,
@@ -50,7 +59,6 @@ router.route("/get-me-doctor").get(DoctorVerifyMiddleware, getMyselfDoctor);
 
 // after verification
 
-
 // add clinic Phase 1
 router.route("/clinic/add-clinic-general-details").post(
   DoctorVerifyMiddleware,
@@ -64,4 +72,30 @@ router.route("/clinic/add-clinic-general-details").post(
   },
   addClinicGeneralDetailsApi
 );
+//add working hours Phase 2
+router.route("/clinic/add-clinic-working-days-details/:clinicId").patch(
+  DoctorVerifyMiddleware,
+  clinicPhase2Validator,
+  (req, res, next) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ success: false, message: errors.array() });
+    }
+    next();
+  },
+  addClinicWorkingDaysDetailsApi
+);
+
+// upload clinic photo and work photo
+router.route("/clinic/upload-clinic-photos/:clinicId").patch(
+  DoctorVerifyMiddleware,
+  uploadMultiple.fields([
+    { name: "clinicPhotos", maxCount: 10 },
+    { name: "workPhotos", maxCount: 10 },
+  ]),
+  uploadClinicPhotosApi
+);
+// delete clinic photo
+router.route("/clinic/delete-clinic-photo/:clinicId").patch(DoctorVerifyMiddleware, deleteClinicPhotoApi);
+
 export default router;

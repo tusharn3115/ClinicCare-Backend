@@ -1,10 +1,9 @@
-
 import Doctor from "../models/Doctor.model.js";
 import Clinic from "../models/Clinic.model.js";
 import Services from "../models/Services.model.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { uploadOnCloudinary } from "../utils/Cloudinary.js";
-import cloudinary from "cloudinary"; 
+import cloudinary from "cloudinary";
 import fs from "fs";
 
 const getPublicIdFromUrl = (url) => {
@@ -270,7 +269,7 @@ export const getMyselfDoctor = asyncHandler(async (req, res) => {
   }
 });
 
-// add clinic
+// add clinic [phase 1]
 export const addClinicGeneralDetailsApi = asyncHandler(async (req, res) => {
   try {
     const { name, address, contactNumber, lat, long, state, city, country } = req.body;
@@ -288,7 +287,7 @@ export const addClinicGeneralDetailsApi = asyncHandler(async (req, res) => {
       address,
       state,
       city,
-      doctorId,//for all
+      doctorId, //for all
       country,
     });
 
@@ -322,6 +321,287 @@ export const addClinicGeneralDetailsApi = asyncHandler(async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Error in adding clinic data.",
+      error: error.message,
+    });
+  }
+});
+// add working hour of clinic [Phase 2]
+export const addClinicWorkingDaysDetailsApi = asyncHandler(async (req, res) => {
+  try {
+    const { day } = req.body;
+    const doctorId = req.user._id;
+    const isVerified = req.user.isVerified;
+    const { clinicId } = req.params;
+
+    // Check if the user is verified
+    if (!isVerified) {
+      return res.status(400).json({
+        success: false,
+        message: "You have to verify first to add a clinic.",
+      });
+    }
+
+    // Find the clinic by ID
+    const clinic = await Clinic.findById(clinicId);
+    if (!clinic) {
+      return res.status(404).json({ success: false, message: "Clinic not found." });
+    }
+    // Check if the doctor ID matches
+    if (!clinic.doctorId.equals(doctorId)) {
+      return res.status(403).json({
+        success: false,
+        message: "You do not have permission to update this clinic's working days.",
+      });
+    }
+
+    if (!day || !day.length) {
+      return res.status(400).json({ message: "Day information is required." });
+    }
+
+    for (const d of day) {
+      const { name, openingTime, closingTime, status } = d;
+
+      if (!name || !status) {
+        return res.status(400).json({ message: "Name and status are required for each day." });
+      }
+
+      // Check if the status is valid
+      if (!["open", "closed"].includes(status)) {
+        return res.status(400).json({ message: 'Status must be either "open" or "closed".' });
+      }
+
+      // If status is "open", check that opening and closing times are provided
+      if (status === "open") {
+        if (!openingTime || !closingTime) {
+          return res.status(400).json({ message: 'Opening and closing times are required when the status is "open".' });
+        }
+      }
+    }
+
+    // Save the working days to the clinic
+    clinic.day = day;
+    await clinic.save();
+
+    return res.status(201).json({
+      status: 200,
+      message: "Clinic working days successfully added",
+    });
+  } catch (error) {
+    console.error("Error adding clinic phase 2: ", error);
+    return res.status(500).json({
+      success: false,
+      message: "Error in adding clinic data.",
+      error: error.message,
+    });
+  }
+});
+// add clinic photos [Phase 3]
+export const uploadClinicPhotosApi = asyncHandler(async (req, res) => {
+  const uploadedFiles = {
+    clinicPhotos: [],
+    workPhotos: [],
+  };
+  try {
+    if (!req.files || (req.files.clinicPhotos?.length === 0 && req.files.workPhotos?.length === 0)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please upload at least one type of image (clinic or work).",
+      });
+    }
+
+    const { clinicId } = req.params;
+    const doctorId = req.user._id;
+    const isVerified = req.user.isVerified;
+
+    if (!isVerified) {
+      return res.status(400).json({
+        success: false,
+        message: "You have to verify first to add a clinic.",
+      });
+    }
+
+    const clinic = await Clinic.findById(clinicId);
+    if (!clinic) {
+      return res.status(404).json({
+        success: false,
+        message: "Clinic not found.",
+      });
+    }
+
+    if (!clinic.doctorId.equals(doctorId)) {
+      return res.status(403).json({
+        success: false,
+        message: "You do not have permission to update this clinic's photos.",
+      });
+    }
+
+    // Collect uploaded file paths
+    const clinicPhotosFiles = req.files["clinicPhotos"] || [];
+    const workPhotosFiles = req.files["workPhotos"] || [];
+
+    // Prepare promises for uploading to Cloudinary
+    const uploadPromises = [];
+
+    // Upload clinic photos to Cloudinary
+    for (const file of clinicPhotosFiles) {
+      const localFilePath = file.path; // Get the path of the uploaded file
+      uploadedFiles.clinicPhotos.push(localFilePath); // Track uploaded file path
+
+      const uploadPromise = uploadOnCloudinary(localFilePath).then((uploadResponse) => {
+        if (uploadResponse.statusCode === 200) {
+          return uploadResponse.data.secure_url;
+        } else {
+          throw new Error(uploadResponse.message);
+        }
+      });
+      uploadPromises.push(uploadPromise);
+    }
+
+    // Upload work photos to Cloudinary
+    for (const file of workPhotosFiles) {
+      const localFilePath = file.path; // Get the path of the uploaded file
+      uploadedFiles.workPhotos.push(localFilePath); // Track uploaded file path
+
+      const uploadPromise = uploadOnCloudinary(localFilePath).then((uploadResponse) => {
+        if (uploadResponse.statusCode === 200) {
+          return uploadResponse.data.secure_url; // Return the URL
+        } else {
+          throw new Error(uploadResponse.message);
+        }
+      });
+      uploadPromises.push(uploadPromise);
+    }
+
+    // Wait for all uploads to complete and get the URLs
+    const uploadedUrls = await Promise.all(uploadPromises);
+
+    // Separate the URLs into clinic and work photos
+    const [uploadedClinicPhotos, uploadedWorkPhotos] = [uploadedUrls.slice(0, clinicPhotosFiles.length), uploadedUrls.slice(clinicPhotosFiles.length)];
+
+    // Update clinic photos
+    if (uploadedClinicPhotos.length > 0) {
+      clinic.clinicPhotos.push(...uploadedClinicPhotos);
+    }
+    if (uploadedWorkPhotos.length > 0) {
+      clinic.workPhotos.push(...uploadedWorkPhotos);
+    }
+
+    // Save the updated clinic document
+    await clinic.save();
+
+    // Now delete all local files after successful upload
+    try {
+      for (const filePath of [...uploadedFiles.clinicPhotos, ...uploadedFiles.workPhotos]) {
+        await fs.unlink(filePath);
+      }
+    } catch (err) {
+      console.error("Error deleting files after upload:", err);
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Clinic photos and work photos uploaded successfully",
+      clinicPhotos: clinic.clinicPhotos,
+      workPhotos: clinic.workPhotos,
+    });
+  } catch (error) {
+    console.error("Error uploading clinic photos: ", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Error in uploading clinic photos.",
+      error: error.message,
+    });
+  }
+});
+
+// delete clinic photos
+export const deleteClinicPhotoApi = asyncHandler(async (req, res) => {
+  const { clinicId } = req.params;
+  const { photoUrl } = req.body;
+  const doctorId = req.user._id;
+  const isVerified = req.user.isVerified;
+
+  // Check if photoUrl is provided
+  if (!photoUrl) {
+    return res.status(400).json({
+      success: false,
+      message: "Photo URL is required.",
+    });
+  }
+
+  // Check if the user is verified
+  if (!isVerified) {
+    return res.status(400).json({
+      success: false,
+      message: "You have to verify first to add a clinic.",
+    });
+  }
+
+  try {
+    // Fetch the clinic by ID
+    const clinic = await Clinic.findById(clinicId);
+    if (!clinic) {
+      return res.status(404).json({
+        success: false,
+        message: "Clinic not found.",
+      });
+    }
+
+    // Check if the doctor ID matches
+    if (!clinic.doctorId.equals(doctorId)) {
+      return res.status(403).json({
+        success: false,
+        message: "You do not have permission to update this clinic's photos.",
+      });
+    }
+
+    // Check if the photo exists in either clinicPhotos or workPhotos
+    const isClinicPhoto = clinic.clinicPhotos.includes(photoUrl);
+    const isWorkPhoto = clinic.workPhotos.includes(photoUrl);
+
+    if (!isClinicPhoto && !isWorkPhoto) {
+      return res.status(404).json({
+        success: false,
+        message: "Photo not found in clinic photos or work photos.",
+      });
+    }
+
+    // Get the public ID from the photo URL for Cloudinary deletion
+    const publicId = getPublicIdFromUrl(photoUrl);
+
+    // Delete the image from Cloudinary
+    const deleteResponse = await cloudinary.v2.uploader.destroy(publicId, { resource_type: "image" });
+    if (deleteResponse.result !== "ok") {
+      return res.status(500).json({
+        success: false,
+        message: "Error deleting photo from Cloudinary.",
+        error: deleteResponse,
+      });
+    }
+
+    // Remove the photo URL from the appropriate array
+    if (isClinicPhoto) {
+      clinic.clinicPhotos = clinic.clinicPhotos.filter((url) => url !== photoUrl);
+    }
+    if (isWorkPhoto) {
+      clinic.workPhotos = clinic.workPhotos.filter((url) => url !== photoUrl);
+    }
+
+    // Save the updated clinic document
+    await clinic.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Photo deleted successfully.",
+      clinicPhotos: clinic.clinicPhotos,
+      workPhotos: clinic.workPhotos,
+    });
+  } catch (error) {
+    console.error("Error deleting clinic photo: ", error);
+    return res.status(500).json({
+      success: false,
+      message: "Error in deleting clinic photo.",
       error: error.message,
     });
   }
