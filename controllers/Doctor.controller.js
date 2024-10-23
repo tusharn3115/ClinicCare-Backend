@@ -228,7 +228,7 @@ export const uploadFilesDocumentApi = asyncHandler(async (req, res) => {
     }
 
     if (applicationStatus === "rejected") {
-      // Delete old files from Cloudinary for rejected applications
+      // Delete previous uploaded files on Cloudinary
       await Promise.all([
         cloudinary.v2.uploader.destroy(getPublicIdFromUrl(doctor.profileUrl), { resource_type: "image" }),
         cloudinary.v2.uploader.destroy(getPublicIdFromUrl(doctor.signatureUrl), { resource_type: "image" }),
@@ -246,61 +246,74 @@ export const uploadFilesDocumentApi = asyncHandler(async (req, res) => {
 
     const updatedData = {};
 
-    // Loop through each uploaded file and upload to Cloudinary
+    // Loop through uploaded files and upload to Cloudinary
     for (const field in uploadedFiles) {
-      const file = uploadedFiles[field][0]; // Get the first file from the array
-      const localFilePath = file.path; // Get the path of the uploaded file
+      uploadedFiles[field].forEach(async (file) => {
+        const localFilePath = file.path;
+        console.log("Checking file existence at: ", localFilePath);
 
-      const uploadResponse = await uploadOnCloudinary(localFilePath); // Upload to Cloudinary
+        // Check if the file exists before processing
+        if (fs.existsSync(localFilePath)) {
+          try {
+            // Upload the file to Cloudinary
+            const uploadResponse = await uploadOnCloudinary(localFilePath);
 
-      // Check the response from Cloudinary
-      if (uploadResponse.statusCode !== 200) {
-        return res.status(uploadResponse.statusCode).json({
-          success: false,
-          message: uploadResponse.message,
-        });
-      }
+            // Check the response from Cloudinary
+            if (uploadResponse.statusCode !== 200) {
+              return res.status(uploadResponse.statusCode).json({
+                success: false,
+                message: uploadResponse.message,
+              });
+            }
 
-      // Store the URL in the updatedData object based on the field name
-      switch (field) {
-        case "profileUrl":
-          updatedData.profileUrl = uploadResponse.data.secure_url; // Store the Cloudinary URL
-          break;
-        case "signatureUrl":
-          updatedData.signatureUrl = uploadResponse.data.secure_url;
-          break;
-        case "licenseUrl":
-          updatedData.licenseUrl = uploadResponse.data.secure_url;
-          break;
-        case "degreeUrl":
-          updatedData.degreeUrl = uploadResponse.data.secure_url;
-          break;
-        default:
-          break;
-      }
+            // Store the uploaded file's URL in the corresponding field
+            switch (field) {
+              case "profileUrl":
+                updatedData.profileUrl = uploadResponse.data.secure_url;
+                break;
+              case "signatureUrl":
+                updatedData.signatureUrl = uploadResponse.data.secure_url;
+                break;
+              case "licenseUrl":
+                updatedData.licenseUrl = uploadResponse.data.secure_url;
+                break;
+              case "degreeUrl":
+                updatedData.degreeUrl = uploadResponse.data.secure_url;
+                break;
+              default:
+                break;
+            }
+
+            // Remove the local file after successful upload
+            if (fs.existsSync(localFilePath)) {
+              fs.unlinkSync(localFilePath);
+              console.log("Local file removed: ", localFilePath);
+            }
+          } catch (error) {
+            console.error("Error during Cloudinary upload or file removal: ", error);
+            throw new Error("Failed to upload file.");
+          }
+        } else {
+          console.error("File not found at: ", localFilePath);
+          return res.status(404).json({
+            success: false,
+            message: `File not found: ${localFilePath}`,
+          });
+        }
+      });
     }
 
-    // Update application status to "submitted" after successful uploads
+    // Update the doctor's document with the new file URLs and status
     const updatedDoctor = await Doctor.findByIdAndUpdate(
       doctorId,
-      { ...updatedData, applicationStatus: "submitted" }, // Update application status to submitted
-      { new: true, runValidators: true } // Return the updated document and run validators
+      { ...updatedData, applicationStatus: "submitted" },
+      { new: true, runValidators: true }
     );
 
     if (!updatedDoctor) {
       return res.status(404).json({
         success: false,
         message: "Doctor not found.",
-      });
-    }
-
-    // Clean up the temp files from public/temp folder
-    for (const field in uploadedFiles) {
-      uploadedFiles[field].forEach((file) => {
-        // Check if the file exists before deleting
-        if (fs.existsSync(file.path)) {
-          fs.unlinkSync(file.path); // Remove file from public/temp
-        }
       });
     }
 
@@ -316,17 +329,25 @@ export const uploadFilesDocumentApi = asyncHandler(async (req, res) => {
       error: error.message,
     });
   } finally {
+    // Cleanup any leftover files in the 'public/temp/' directory
     for (const field in uploadedFiles) {
       if (uploadedFiles[field]) {
         uploadedFiles[field].forEach((file) => {
-          if (fs.existsSync(file.path)) {
-            fs.unlinkSync(file.path); // Ensure files are removed
+          const localFilePath = file.path;
+          if (fs.existsSync(localFilePath)) {
+            try {
+              fs.unlinkSync(localFilePath);
+              console.log("Cleaned up file in finally block: ", localFilePath);
+            } catch (error) {
+              console.error("Error removing file in finally block: ", error);
+            }
           }
         });
       }
     }
   }
 });
+
 
 // get my details
 export const getMyselfDoctor = asyncHandler(async (req, res) => {
