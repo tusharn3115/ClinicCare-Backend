@@ -14,7 +14,9 @@ export const getMeActiveAdminDetailsApi = async (req, res) => {
     const id = req.user._id;
 
     // Fetch admin details by ID
-    const adminData = await Admin.findById(id).select('-password -otp -expiredOtpAt -activeDevice -activeDeviceExpiresAt -createdAt -isSuperAdmin -isVerified -lastActiveAt -tokenVersion -updatedAt -__v -success'); // Exclude sensitive fields like password, otp, etc.
+    const adminData = await Admin.findById(id).select(
+      "-password -otp -expiredOtpAt -activeDevice -activeDeviceExpiresAt -createdAt -isSuperAdmin -isVerified -lastActiveAt -tokenVersion -updatedAt -__v -success"
+    ); // Exclude sensitive fields like password, otp, etc.
 
     if (!adminData) {
       return res.status(404).json({ message: "Admin not found" });
@@ -23,14 +25,14 @@ export const getMeActiveAdminDetailsApi = async (req, res) => {
     // Send back the admin data
     res.status(200).json({
       success: true,
-      data: adminData
+      data: adminData,
     });
   } catch (error) {
     // Handle any errors
     console.error(error);
     res.status(500).json({
       success: false,
-      message: "Server error, unable to retrieve admin details"
+      message: "Server error, unable to retrieve admin details",
     });
   }
 };
@@ -266,7 +268,28 @@ export const getAllSubmittedDocumentsApi = asyncHandler(async (req, res) => {
     // Find submitted doctors with pagination and sorting
     const submittedDoctors = await Doctor.find({ applicationStatus: "submitted" })
       .sort({ createdAt: -1, updatedAt: -1 })
-      .select("-password -lastActiveAt -status -newAccountState")
+      .select({
+        password: 0,
+        lastActiveAt: 0,
+        status: 0,
+        newAccountState: 0,
+        adminMessage: 0,
+        applicationStatus: 0,
+        createdAt: 0,
+        degreeUrl: 0,
+        experience: 0,
+        expiredOtpAt: 0,
+        highlights: 0,
+        hobbies: 0,
+        isVerified: 0,
+        licenseNumber: 0,
+        licenseUrl: 0,
+        otp: 0,
+        signatureUrl: 0,
+        tokenVersion: 0,
+        updatedAt: 0,
+        __v: 0,
+      })
       .skip(skip) // Skip records based on current page
       .limit(limit) // Limit the number of records per page
       .exec();
@@ -293,7 +316,6 @@ export const getAllSubmittedDocumentsApi = asyncHandler(async (req, res) => {
     });
   }
 });
-
 
 // only single data fetch
 export const getDoctorByIdAdminApi = asyncHandler(async (req, res) => {
@@ -433,17 +455,16 @@ export const adminChangePasswordApi = asyncHandler(async (req, res) => {
       });
     }
 
-
-    foundUser.tokenVersion += 1; 
-    foundUser.password = password; 
-    await foundUser.save(); 
+    foundUser.tokenVersion += 1;
+    foundUser.password = password;
+    await foundUser.save();
 
     return res.status(200).json({
       success: true,
       message: "Password updated successfully.",
     });
   } catch (error) {
-    console.error(error); 
+    console.error(error);
     return res.status(500).json({
       success: false,
       message: "An error occurred while updating the password.",
