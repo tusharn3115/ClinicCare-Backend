@@ -216,12 +216,12 @@ export const uploadFilesDocumentApi = asyncHandler(async (req, res) => {
     const updatedData = {};
 
     // Check if any files were uploaded
-    if (!uploadedFiles || Object.keys(uploadedFiles).length === 0) {
-      return res.status(400).json({
-        success: false,
-        message: "No files uploaded.",
-      });
-    }
+    // if (!uploadedFiles || Object.keys(uploadedFiles).length === 0) {
+    //   return res.status(400).json({
+    //     success: false,
+    //     message: "No files uploaded.",
+    //   });
+    // }
 
     // Prepare to delete old images from Cloudinary
     const oldImageUrls = {
