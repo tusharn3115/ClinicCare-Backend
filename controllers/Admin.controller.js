@@ -14,7 +14,7 @@ export const getMeActiveAdminDetailsApi = async (req, res) => {
     const id = req.user._id;
 
     // Fetch admin details by ID
-    const adminData = await Admin.findById(id).select('-password -otp -expiredOtpAt'); // Exclude sensitive fields like password, otp, etc.
+    const adminData = await Admin.findById(id).select('-password -otp -expiredOtpAt -activeDevice -activeDeviceExpiresAt -createdAt -isSuperAdmin -isVerified -lastActiveAt -tokenVersion -updatedAt -__v -success'); // Exclude sensitive fields like password, otp, etc.
 
     if (!adminData) {
       return res.status(404).json({ message: "Admin not found" });
