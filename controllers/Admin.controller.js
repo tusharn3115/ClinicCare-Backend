@@ -242,12 +242,39 @@ export const createDoctorApi = async (req, res) => {
 // get all submitted documents of doctor for verification [All]
 export const getAllSubmittedDocumentsApi = asyncHandler(async (req, res) => {
   try {
-    const submittedDoctors = await Doctor.find({ applicationStatus: "submitted" }).sort({ createdAt: -1, updatedAt: -1 }).select("-password -lastActiveAt -status -newAccountState").exec();
+    // Get page and limit from query params, default to page 1 and 10 records per page
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+
+    // Calculate the number of documents to skip for pagination
+    const skip = (page - 1) * limit;
+
+    // Find submitted doctors with pagination and sorting
+    const submittedDoctors = await Doctor.find({ applicationStatus: "submitted" })
+      .sort({ createdAt: -1, updatedAt: -1 })
+      .select("-password -lastActiveAt -status -newAccountState")
+      .skip(skip) // Skip records based on current page
+      .limit(limit) // Limit the number of records per page
+      .exec();
+
+    // Total count of submitted doctors for pagination
+    const totalSubmittedDoctors = await Doctor.countDocuments({ applicationStatus: "submitted" });
+
+    // Calculate total pages
+    const totalPages = Math.ceil(totalSubmittedDoctors / limit);
 
     return res.status(200).json({
       success: true,
       message: "Submitted doctors retrieved successfully.",
       data: submittedDoctors,
+      pagination: {
+        currentPage: page,
+        totalPages: totalPages,
+        totalRecords: totalSubmittedDoctors,
+        limit: limit,
+        hasPrevPage: page > 1,
+        hasNextPage: page < totalPages,
+      }
     });
   } catch (error) {
     console.error("Error fetching submitted doctors: ", error);
