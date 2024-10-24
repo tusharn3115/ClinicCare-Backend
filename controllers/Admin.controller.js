@@ -249,6 +249,20 @@ export const getAllSubmittedDocumentsApi = asyncHandler(async (req, res) => {
     // Calculate the number of documents to skip for pagination
     const skip = (page - 1) * limit;
 
+    // Total count of submitted doctors for pagination (this should be done without pagination)
+    const totalSubmittedDoctors = await Doctor.countDocuments({ applicationStatus: "submitted" });
+
+    // Calculate total pages
+    const totalPages = Math.ceil(totalSubmittedDoctors / limit);
+
+    // Ensure the current page is within the valid range
+    if (page > totalPages && totalPages > 0) {
+      return res.status(400).json({
+        success: false,
+        message: `Page ${page} does not exist. The last page is ${totalPages}.`,
+      });
+    }
+
     // Find submitted doctors with pagination and sorting
     const submittedDoctors = await Doctor.find({ applicationStatus: "submitted" })
       .sort({ createdAt: -1, updatedAt: -1 })
@@ -256,12 +270,6 @@ export const getAllSubmittedDocumentsApi = asyncHandler(async (req, res) => {
       .skip(skip) // Skip records based on current page
       .limit(limit) // Limit the number of records per page
       .exec();
-
-    // Total count of submitted doctors for pagination
-    const totalSubmittedDoctors = await Doctor.countDocuments({ applicationStatus: "submitted" });
-
-    // Calculate total pages
-    const totalPages = Math.ceil(totalSubmittedDoctors / limit);
 
     return res.status(200).json({
       success: true,
@@ -274,7 +282,7 @@ export const getAllSubmittedDocumentsApi = asyncHandler(async (req, res) => {
         limit: limit,
         hasPrevPage: page > 1,
         hasNextPage: page < totalPages,
-      }
+      },
     });
   } catch (error) {
     console.error("Error fetching submitted doctors: ", error);
@@ -285,6 +293,7 @@ export const getAllSubmittedDocumentsApi = asyncHandler(async (req, res) => {
     });
   }
 });
+
 
 // only single data fetch
 export const getDoctorByIdAdminApi = asyncHandler(async (req, res) => {
