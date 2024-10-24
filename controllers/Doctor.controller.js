@@ -231,17 +231,19 @@ export const uploadFilesDocumentApi = asyncHandler(async (req, res) => {
       degreeUrl: doctor.degreeUrl,
     };
 
-    // Delete old images from Cloudinary
-    for (const field in uploadedFiles) {
-      if (oldImageUrls[field]) {
-        const publicId = getPublicIdFromUrl(oldImageUrls[field]); // Get the public ID from the URL
-        await cloudinary.v2.uploader.destroy(publicId); // Delete image by public ID
-      }
-    }
+    // Delete old images concurrently
+    await Promise.all(
+      Object.keys(uploadedFiles).map(async (field) => {
+        if (oldImageUrls[field]) {
+          const publicId = getPublicIdFromUrl(oldImageUrls[field]); // Get the public ID from the URL
+          await cloudinary.v2.uploader.destroy(publicId); // Delete image by public ID
+        }
+      })
+    );
 
-    // Loop through uploaded files and handle the uploads
-    for (const field in uploadedFiles) {
-      for (const file of uploadedFiles[field]) {
+    // Handle file uploads concurrently
+    const uploadPromises = Object.keys(uploadedFiles).map(async (field) => {
+      const fileUploads = uploadedFiles[field].map(async (file) => {
         const localFilePath = file.path;
 
         if (fs.existsSync(localFilePath)) {
@@ -249,10 +251,7 @@ export const uploadFilesDocumentApi = asyncHandler(async (req, res) => {
             const uploadResponse = await uploadOnCloudinary(localFilePath);
 
             if (uploadResponse.statusCode !== 200) {
-              return res.status(uploadResponse.statusCode).json({
-                success: false,
-                message: uploadResponse.message,
-              });
+              throw new Error(uploadResponse.message);
             }
 
             // Update corresponding field in updatedData
@@ -267,19 +266,16 @@ export const uploadFilesDocumentApi = asyncHandler(async (req, res) => {
             }
           } catch (error) {
             console.error("Error during Cloudinary upload: ", error);
-            return res.status(500).json({
-              success: false,
-              message: "Failed to upload files.",
-            });
+            throw new Error("Failed to upload files.");
           }
         } else {
-          return res.status(404).json({
-            success: false,
-            message: `File not found: ${localFilePath}`,
-          });
+          throw new Error(`File not found: ${localFilePath}`);
         }
-      }
-    }
+      });
+      return Promise.all(fileUploads); // Handle all uploads for this field
+    });
+
+    await Promise.all(uploadPromises); // Wait for all file uploads to complete
 
     // Update doctor with new URLs and change status
     const updatedDoctor = await Doctor.findByIdAndUpdate(
@@ -299,9 +295,9 @@ export const uploadFilesDocumentApi = asyncHandler(async (req, res) => {
       message: "Error uploading files.",
     });
   } finally {
-    // Cleanup local files after processing
-    for (const field in uploadedFiles) {
-      for (const file of uploadedFiles[field]) {
+    // Cleanup local files concurrently after processing
+    const cleanupPromises = Object.keys(uploadedFiles).map((field) =>
+      uploadedFiles[field].map((file) => {
         const localFilePath = file.path;
         if (fs.existsSync(localFilePath)) {
           try {
@@ -311,10 +307,12 @@ export const uploadFilesDocumentApi = asyncHandler(async (req, res) => {
             console.error("Error removing file: ", error);
           }
         }
-      }
-    }
+      })
+    );
+    await Promise.all(cleanupPromises.flat());
   }
 });
+
 
 // get my details
 export const getMyselfDoctor = asyncHandler(async (req, res) => {
