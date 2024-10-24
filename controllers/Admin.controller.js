@@ -6,6 +6,34 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import mongoose from "mongoose";
 import { completedDoctorAccountTemplate, rejectedDoctorAccountTemplate, bannedDoctorAccountTemplate } from "../utils/EmailTemplate/OtpTemplateTheme.js";
 import { sendEmail } from "../utils/SendEmail.js";
+
+// get active admin data
+export const getMeActiveAdminDetailsApi = async (req, res) => {
+  try {
+    // Assuming req.user._id contains the logged-in admin's ID (from authentication middleware)
+    const id = req.user._id;
+
+    // Fetch admin details by ID
+    const adminData = await Admin.findById(id).select('-password -otp -expiredOtpAt'); // Exclude sensitive fields like password, otp, etc.
+
+    if (!adminData) {
+      return res.status(404).json({ message: "Admin not found" });
+    }
+
+    // Send back the admin data
+    res.status(200).json({
+      success: true,
+      admin: adminData
+    });
+  } catch (error) {
+    // Handle any errors
+    console.error(error);
+    res.status(500).json({
+      success: false,
+      message: "Server error, unable to retrieve admin details"
+    });
+  }
+};
 // create admin account api
 export const createAdminAccountApi = async (req, res) => {
   const { name, email, mobile, password, permission } = req.body;

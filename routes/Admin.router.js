@@ -7,6 +7,7 @@ import {
   createDoctorApi,
   getAllSubmittedDocumentsApi,
   getDoctorByIdAdminApi,
+  getMeActiveAdminDetailsApi,
   resendOtpAdminCreateApi,
   verifyAdminAccountOtpApi,
 } from "../controllers/Admin.controller.js";
@@ -21,7 +22,7 @@ import {
 } from "../validators/Admin.validator.js";
 
 const router = Router();
-
+router.route("/get-me-admin").get(AdminVerifyMiddleware,getMeActiveAdminDetailsApi)
 router.route("/create-account").post(
   adminRegisterValidation,
   (req, res, next) => {
