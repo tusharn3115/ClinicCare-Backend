@@ -23,7 +23,7 @@ export const getMeActiveAdminDetailsApi = async (req, res) => {
     // Send back the admin data
     res.status(200).json({
       success: true,
-      admin: adminData
+      data: adminData
     });
   } catch (error) {
     // Handle any errors
