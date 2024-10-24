@@ -236,40 +236,32 @@ export const uploadFilesDocumentApi = asyncHandler(async (req, res) => {
       Object.keys(uploadedFiles).map(async (field) => {
         if (oldImageUrls[field]) {
           const publicId = getPublicIdFromUrl(oldImageUrls[field]); // Get the public ID from the URL
-          await cloudinary.v2.uploader.destroy(publicId); // Delete image by public ID
+          await cloudinary.uploader.destroy(publicId); // Delete image by public ID
         }
       })
     );
 
-    // Handle file uploads concurrently
+    // Handle file uploads concurrently (directly upload to Cloudinary)
     const uploadPromises = Object.keys(uploadedFiles).map(async (field) => {
       const fileUploads = uploadedFiles[field].map(async (file) => {
-        const localFilePath = file.path;
+        try {
+          const uploadResponse = await cloudinary.uploader.upload(file.path, {
+            folder: 'doctors',
+          });
 
-        if (fs.existsSync(localFilePath)) {
-          try {
-            const uploadResponse = await uploadOnCloudinary(localFilePath);
-
-            if (uploadResponse.statusCode !== 200) {
-              throw new Error(uploadResponse.message);
-            }
-
-            // Update corresponding field in updatedData
-            if (field === "profileUrl") {
-              updatedData.profileUrl = uploadResponse.data.secure_url;
-            } else if (field === "signatureUrl") {
-              updatedData.signatureUrl = uploadResponse.data.secure_url;
-            } else if (field === "licenseUrl") {
-              updatedData.licenseUrl = uploadResponse.data.secure_url;
-            } else if (field === "degreeUrl") {
-              updatedData.degreeUrl = uploadResponse.data.secure_url;
-            }
-          } catch (error) {
-            console.error("Error during Cloudinary upload: ", error);
-            throw new Error("Failed to upload files.");
+          // Update corresponding field in updatedData
+          if (field === "profileUrl") {
+            updatedData.profileUrl = uploadResponse.secure_url;
+          } else if (field === "signatureUrl") {
+            updatedData.signatureUrl = uploadResponse.secure_url;
+          } else if (field === "licenseUrl") {
+            updatedData.licenseUrl = uploadResponse.secure_url;
+          } else if (field === "degreeUrl") {
+            updatedData.degreeUrl = uploadResponse.secure_url;
           }
-        } else {
-          throw new Error(`File not found: ${localFilePath}`);
+        } catch (error) {
+          console.error("Error during Cloudinary upload: ", error);
+          throw new Error("Failed to upload files.");
         }
       });
       return Promise.all(fileUploads); // Handle all uploads for this field
@@ -294,22 +286,6 @@ export const uploadFilesDocumentApi = asyncHandler(async (req, res) => {
       success: false,
       message: "Error uploading files.",
     });
-  } finally {
-    // Cleanup local files concurrently after processing
-    const cleanupPromises = Object.keys(uploadedFiles).map((field) =>
-      uploadedFiles[field].map((file) => {
-        const localFilePath = file.path;
-        if (fs.existsSync(localFilePath)) {
-          try {
-            fs.unlinkSync(localFilePath);
-            console.log("Removed file: ", localFilePath);
-          } catch (error) {
-            console.error("Error removing file: ", error);
-          }
-        }
-      })
-    );
-    await Promise.all(cleanupPromises.flat());
   }
 });
 
