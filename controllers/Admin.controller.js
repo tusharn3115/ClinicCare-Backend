@@ -498,22 +498,23 @@ export const searchDoctorsSubmittedApi = asyncHandler(async (req, res) => {
   try {
     const { search } = req.params;
 
-    let searchCriteria = {};
-
+    let searchCriteria = {
+      applicationStatus: "submitted",
+    };
     if (search) {
       searchCriteria = {
         $or: [
-          { email: { $regex: search, $options: "i" } }, // Partial match for email
-          { mobile: { $regex: search, $options: "i" } }, // Partial match for mobile
-          { name: { $regex: search, $options: "i" } }, // Partial match for name
-          { gender: { $regex: search, $options: "i" } }, // Partial match for gender
-          { specialization: { $regex: search, $options: "i" } }, // Partial match for specialization
-          { licenseNumber: { $regex: search, $options: "i" } }, // Partial match for license number
+          { email: { $regex: search, $options: "i" } },
+          { mobile: { $regex: search, $options: "i" } },
+          { name: { $regex: search, $options: "i" } },
+          { gender: { $regex: search, $options: "i" } },
+          { specialization: { $regex: search, $options: "i" } },
+          { licenseNumber: { $regex: search, $options: "i" } },
         ],
       };
     }
 
-    const doctors = await Doctor.find(searchCriteria) // Apply the searchCriteria here
+    const doctors = await Doctor.find(searchCriteria)
       .select({
         password: 0,
         lastActiveAt: 0,
@@ -537,13 +538,6 @@ export const searchDoctorsSubmittedApi = asyncHandler(async (req, res) => {
         __v: 0,
       })
       .exec();
-
-    if (doctors.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: "No doctors found matching the search criteria.",
-      });
-    }
 
     return res.status(200).json({
       success: true,
