@@ -498,20 +498,20 @@ export const searchDoctorsSubmittedApi = asyncHandler(async (req, res) => {
   try {
     const { search } = req.params;
 
-    let searchCriteria = {
+    const searchCriteria = {
       applicationStatus: "submitted",
     };
+
+
     if (search) {
-      searchCriteria = {
-        $or: [
-          { email: { $regex: search, $options: "i" } },
-          { mobile: { $regex: search, $options: "i" } },
-          { name: { $regex: search, $options: "i" } },
-          { gender: { $regex: search, $options: "i" } },
-          { specialization: { $regex: search, $options: "i" } },
-          { licenseNumber: { $regex: search, $options: "i" } },
-        ],
-      };
+      searchCriteria.$or = [
+        { email: { $regex: search, $options: "i" } },
+        { mobile: { $regex: search, $options: "i" } },
+        { name: { $regex: search, $options: "i" } },
+        { gender: { $regex: search, $options: "i" } },
+        { specialization: { $regex: search, $options: "i" } },
+        { licenseNumber: { $regex: search, $options: "i" } },
+      ];
     }
 
     const doctors = await Doctor.find(searchCriteria)
