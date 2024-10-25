@@ -29,6 +29,9 @@ const ClinicSchema = new Schema(
     country: {
       type: String,
     },
+    fullAddress: {
+      type: Object,
+    },
     day: [
       {
         name: {

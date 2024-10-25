@@ -310,7 +310,7 @@ export const getMyselfDoctor = asyncHandler(async (req, res) => {
 // add clinic [phase 1]
 export const addClinicGeneralDetailsApi = asyncHandler(async (req, res) => {
   try {
-    const { name, address, contactNumber, lat, long, state, city, country } = req.body;
+    const { name, address, contactNumber, lat, long, state, city, country,fullAddress  } = req.body;
     const doctorId = req.user._id;
     const isVerified = req.user.isVerified;
     if (!isVerified) {
@@ -346,6 +346,7 @@ export const addClinicGeneralDetailsApi = asyncHandler(async (req, res) => {
       lat,
       long,
       doctorId,
+      fullAddress
     });
 
     await clinic.save();

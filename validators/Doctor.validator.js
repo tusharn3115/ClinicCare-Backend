@@ -65,6 +65,11 @@ export const clinicPhase1Validator = [
   body("city").isLength({ min: 1 }).withMessage("City is required.").trim().escape(),
 
   body("country").isLength({ min: 1 }).withMessage("Country is required.").trim().escape(),
+  body("fullAddress")
+  .notEmpty()
+  .withMessage("Full address is required.")
+  .isObject()
+  .withMessage("Full address must be a valid object."),
 ];
 
 export const clinicPhase2Validator = [
