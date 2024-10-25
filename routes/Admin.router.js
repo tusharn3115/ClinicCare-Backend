@@ -9,7 +9,9 @@ import {
   getDoctorByIdAdminApi,
   getMeActiveAdminDetailsApi,
   resendOtpAdminCreateApi,
-  searchDoctorsInSubmittedApi,
+  
+  searchDoctorsSubmittedApi,
+  
   verifyAdminAccountOtpApi,
 } from "../controllers/Admin.controller.js";
 import { AdminVerifyMiddleware } from "../middlewares/AdminVerify.middleware.js";
@@ -76,7 +78,7 @@ router.route("/create-doctor").post(
 // get all submitted data api
 
 router.route("/doctors/submitted").get(AdminVerifyMiddleware, getAllSubmittedDocumentsApi);
-router.route("/doctors/submitted/search").get(AdminVerifyMiddleware, searchDoctorsInSubmittedApi);
+router.route("/doctors/search/:search").get(AdminVerifyMiddleware,searchDoctorsSubmittedApi );
 
 router.route("/doctors/submitted/:id").get(AdminVerifyMiddleware, getDoctorByIdAdminApi);
 // update status of application

@@ -473,9 +473,10 @@ export const adminChangePasswordApi = asyncHandler(async (req, res) => {
 });
 
 // search in doctor verification api
-export const searchDoctorsInSubmittedApi = asyncHandler(async (req, res) => {
+
+export const searchDoctorsSubmittedApi = asyncHandler(async (req, res) => {
   try {
-    const { search } = req.query;
+    const { search } = req.params;
 
     let searchCriteria = {};
 
@@ -491,7 +492,7 @@ export const searchDoctorsInSubmittedApi = asyncHandler(async (req, res) => {
       };
     }
 
-    const doctors = await Doctor.find(searchCriteria)
+    const doctors = await Doctor.find()
       .select({
         password: 0,
         lastActiveAt: 0,
