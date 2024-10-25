@@ -310,9 +310,10 @@ export const getMyselfDoctor = asyncHandler(async (req, res) => {
 // add clinic [phase 1]
 export const addClinicGeneralDetailsApi = asyncHandler(async (req, res) => {
   try {
-    const { name, address, contactNumber, lat, long, state, city, country,fullAddress  } = req.body;
+    const { name, address, contactNumber, lat, long, state, city, country, fullAddress, clinicId } = req.body;
     const doctorId = req.user._id;
     const isVerified = req.user.isVerified;
+
     if (!isVerified) {
       return res.status(400).json({
         success: false,
@@ -320,50 +321,100 @@ export const addClinicGeneralDetailsApi = asyncHandler(async (req, res) => {
       });
     }
 
-    // find duplicate
-    const existingClinic = await Clinic.findOne({
-      address,
-      state,
-      city,
-      doctorId, //for all
-      country,
-    });
+    // If clinicId is provided, update the clinic
+    if (clinicId) {
+      const existingClinic = await Clinic.findOne({ _id: clinicId, doctorId });
+      
+      if (!existingClinic) {
+        return res.status(404).json({
+          success: false,
+          message: "Clinic not found or does not belong to the doctor.",
+        });
+      }
 
-    if (existingClinic) {
-      return res.status(400).json({
-        success: false,
-        message: "A clinic with the same address, state, city, and country already exists.",
+      // Check for duplicates in the updated fields
+      const duplicateClinic = await Clinic.findOne({
+        _id: { $ne: clinicId }, // Exclude current clinicId from the search
+        address,
+        state,
+        city,
+        country,
+      });
+
+      if (duplicateClinic) {
+        return res.status(400).json({
+          success: false,
+          message: "A clinic with the same address, state, city, and country already exists.",
+        });
+      }
+
+      // Update clinic
+      existingClinic.name = name;
+      existingClinic.address = address;
+      existingClinic.contactNumber = contactNumber;
+      existingClinic.state = state;
+      existingClinic.city = city;
+      existingClinic.country = country;
+      existingClinic.lat = lat;
+      existingClinic.long = long;
+      existingClinic.fullAddress = fullAddress;
+
+      const updatedClinic = await existingClinic.save();
+
+      return res.status(200).json({
+        success: true,
+        message: "Clinic updated successfully",
+        clinicId: updatedClinic._id,
+      });
+    } else {
+      // Check for duplicates when creating a new clinic
+      const existingClinic = await Clinic.findOne({
+        address,
+        state,
+        city,
+        doctorId, //for all
+        country,
+      });
+
+      if (existingClinic) {
+        return res.status(400).json({
+          success: false,
+          message: "A clinic with the same address, state, city, and country already exists.",
+        });
+      }
+
+      // Create new clinic
+      const clinic = new Clinic({
+        name,
+        address,
+        contactNumber,
+        state,
+        city,
+        country,
+        lat,
+        long,
+        doctorId,
+        fullAddress,
+      });
+
+      const data = await clinic.save();
+
+      return res.status(201).json({
+        success: true,
+        message: "Clinic added successfully",
+        clinicId: data._id,
       });
     }
-
-    const clinic = new Clinic({
-      name,
-      address,
-      contactNumber,
-      state,
-      city,
-      country,
-      lat,
-      long,
-      doctorId,
-      fullAddress
-    });
-
-    await clinic.save();
-
-    return res.status(201).json({
-      status: 200,
-      message: "Clinic added successfully",
-    });
   } catch (error) {
-    console.error("Error adding clinic phase 1: ", error);
+    console.error("Error adding/updating clinic: ", error);
     return res.status(500).json({
       success: false,
-      message: "Error in adding clinic data.",
+      message: "Error in adding or updating clinic data.",
       error: error.message,
     });
   }
 });
+
 // add working hour of clinic [Phase 2]
 export const addClinicWorkingDaysDetailsApi = asyncHandler(async (req, res) => {
   try {
@@ -670,6 +721,37 @@ export const getMyClinicsApi = asyncHandler(async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Error fetching clinics.",
+      error: error.message,
+    });
+  }
+});
+
+
+
+export const getMyClinicByIdApi = asyncHandler(async (req, res) => {
+  try {
+    const { id } = req.params; 
+    const doctorId = req.user._id; 
+  
+    const clinic = await Clinic.findById({ _id: id, doctorId });
+
+    if (!clinic) {
+      return res.status(404).json({
+        success: false,
+        message: "Clinic not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Clinic retrieved successfully.",
+      data:clinic
+    });
+  } catch (error) {
+    console.error("Error fetching clinic: ", error);
+    return res.status(500).json({
+      success: false,
+      message: "Error fetching clinic.",
       error: error.message,
     });
   }
