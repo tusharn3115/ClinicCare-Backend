@@ -471,3 +471,69 @@ export const adminChangePasswordApi = asyncHandler(async (req, res) => {
     });
   }
 });
+
+// search in doctor verification api
+export const searchDoctorsInSubmittedApi = asyncHandler(async (req, res) => {
+  try {
+    const { search } = req.query;
+
+    let searchCriteria = {};
+
+    if (search) {
+      searchCriteria = {
+        $or: [
+          { email: { $regex: search, $options: "i" } },
+          { mobile: { $regex: search, $options: "i" } },
+          { name: { $regex: search, $options: "i" } },
+          { specialization: { $regex: search, $options: "i" } },
+          { licenseNumber: { $regex: search, $options: "i" } },
+        ],
+      };
+    }
+
+    const doctors = await Doctor.find(searchCriteria)
+      .select({
+        password: 0,
+        lastActiveAt: 0,
+        status: 0,
+        newAccountState: 0,
+        adminMessage: 0,
+        applicationStatus: 0,
+        createdAt: 0,
+        degreeUrl: 0,
+        experience: 0,
+        expiredOtpAt: 0,
+        highlights: 0,
+        hobbies: 0,
+        isVerified: 0,
+        licenseNumber: 0,
+        licenseUrl: 0,
+        otp: 0,
+        signatureUrl: 0,
+        tokenVersion: 0,
+        updatedAt: 0,
+        __v: 0,
+      })
+      .exec();
+
+    if (doctors.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "No doctors found matching the search criteria.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Doctors retrieved successfully.",
+      data: doctors,
+    });
+  } catch (error) {
+    console.error("Error searching for doctors: ", error);
+    return res.status(500).json({
+      success: false,
+      message: "Error searching for doctors.",
+      error: error.message,
+    });
+  }
+});
