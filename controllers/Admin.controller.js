@@ -320,10 +320,29 @@ export const getAllSubmittedDocumentsApi = asyncHandler(async (req, res) => {
 // only single data fetch
 export const getDoctorByIdAdminApi = asyncHandler(async (req, res) => {
   try {
-    const { id } = req.params;
+    // Extracting the ID from the request parameters
+    let { id } = req.params;
+    console.log("Received ID:", id);
 
-    const doctor = await Doctor.findById(id).select("-password -lastActiveAt -status -newAccountState").exec();
+    // Sanitize the ID by removing any unwanted characters (like %7D)
+    id = id.replace(/%7D$/, ""); // This will remove the trailing %7D if it exists
 
+    // Check if the ID is a valid ObjectId
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid doctor ID format.",
+      });
+    }
+
+    // Fetch the doctor by ID
+    const doctor = await Doctor.findById(id)
+      .select(
+        "-password -lastActiveAt -status -newAccountState -adminMessage -applicationStatus -lastActiveAt -status -isVerified -newAccountState -tokenVersion -createdAt -updatedAt -__v -expiredOtpAt -otp"
+      )
+      .exec();
+
+    // Check if the doctor exists
     if (!doctor) {
       return res.status(404).json({
         success: false,
@@ -331,6 +350,7 @@ export const getDoctorByIdAdminApi = asyncHandler(async (req, res) => {
       });
     }
 
+    // Return the doctor data
     return res.status(200).json({
       success: true,
       message: "Doctor retrieved successfully.",
