@@ -483,16 +483,17 @@ export const searchDoctorsSubmittedApi = asyncHandler(async (req, res) => {
     if (search) {
       searchCriteria = {
         $or: [
-          { email: { $regex: search, $options: "i" } },
-          { mobile: { $regex: search, $options: "i" } },
-          { name: { $regex: search, $options: "i" } },
-          { specialization: { $regex: search, $options: "i" } },
-          { licenseNumber: { $regex: search, $options: "i" } },
+          { email: { $regex: search, $options: "i" } }, // Partial match for email
+          { mobile: { $regex: search, $options: "i" } }, // Partial match for mobile
+          { name: { $regex: search, $options: "i" } }, // Partial match for name
+          { gender: { $regex: search, $options: "i" } }, // Partial match for gender
+          { specialization: { $regex: search, $options: "i" } }, // Partial match for specialization
+          { licenseNumber: { $regex: search, $options: "i" } }, // Partial match for license number
         ],
       };
     }
 
-    const doctors = await Doctor.find()
+    const doctors = await Doctor.find(searchCriteria) // Apply the searchCriteria here
       .select({
         password: 0,
         lastActiveAt: 0,
