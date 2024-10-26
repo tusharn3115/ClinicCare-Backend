@@ -687,20 +687,43 @@ export const getMyClinicsApi = asyncHandler(async (req, res) => {
   try {
     const doctorId = req.user._id;
 
-    const clinics = await Clinic.find({ doctorId })
-    .select("-createdAt -updatedAt -__v -lat -long -state -country -fullAddress -clinicPhotos -workPhotos -day -doctorId");
-    // Check if any clinics were found
-    if (clinics.length === 0) {
-      return res.status(200).json({
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+
+    const skip = (page - 1) * limit;
+
+    const totalClinics = await Clinic.countDocuments({ doctorId });
+
+    const totalPages = Math.ceil(totalClinics / limit);
+
+    // Ensure the current page is within the valid range
+    if (page > totalPages && totalPages > 0) {
+      return res.status(400).json({
         success: false,
-        message: "No clinics found for this doctor.",
+        message: `Page ${page} does not exist. The last page is ${totalPages}.`,
       });
     }
+
+    // Find clinics with pagination and sorting
+    const clinics = await Clinic.find({ doctorId })
+      .select("-createdAt -updatedAt -__v -lat -long -state -country -fullAddress -clinicPhotos -workPhotos -day -doctorId")
+      .sort({ createdAt: -1, updatedAt: -1 })
+      .skip(skip) // Skip records based on current page
+      .limit(limit) // Limit the number of records per page
+      .exec();
 
     return res.status(200).json({
       success: true,
       message: "Clinics retrieved successfully.",
-      data:clinics,
+      data: clinics,
+      pagination: {
+        currentPage: page,
+        totalPages: totalPages,
+        totalRecords: totalClinics,
+        limit: limit,
+        hasPrevPage: page > 1,
+        hasNextPage: page < totalPages,
+      },
     });
   } catch (error) {
     console.error("Error fetching clinics: ", error);
@@ -738,6 +761,42 @@ export const getMyClinicByIdApi = asyncHandler(async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Error fetching clinic.",
+      error: error.message,
+    });
+  }
+});
+
+
+export const clinicMySearchApi = asyncHandler(async (req, res) => {
+  try {
+    const { search } = req.params;
+    const doctorId = req.user._id;
+
+    const searchCriteria = { doctorId };
+
+    if (search) {
+      searchCriteria.$or = [
+        { name: { $regex: search, $options: "i" } },
+        { address: { $regex: search, $options: "i" } },
+        { contactNumber: { $regex: search, $options: "i" } },
+        { city: { $regex: search, $options: "i" } },
+      ];
+    }
+
+    const clinics = await Clinic.find(searchCriteria)
+      .select("-createdAt -updatedAt -__v -lat -long -state -country -fullAddress -clinicPhotos -workPhotos -day -doctorId")
+      .exec();
+
+    return res.status(200).json({
+      success: true,
+      message: "Clinics retrieved successfully.",
+      data: clinics,
+    });
+  } catch (error) {
+    console.error("Error searching for clinics: ", error);
+    return res.status(500).json({
+      success: false,
+      message: "Error searching for clinics.",
       error: error.message,
     });
   }

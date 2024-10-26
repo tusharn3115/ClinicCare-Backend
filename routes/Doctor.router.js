@@ -4,6 +4,7 @@ import { DoctorVerifyMiddleware } from "../middlewares/DoctorVerifyMiddleware.js
 import {
   addClinicGeneralDetailsApi,
   addClinicWorkingDaysDetailsApi,
+  clinicMySearchApi,
   deleteClinicPhotoApi,
   
   getMyClinicByIdApi,
@@ -101,6 +102,7 @@ router.route("/clinic/upload-clinic-photos/:clinicId").patch(
 // delete clinic photo
 router.route("/clinic/delete-clinic-photo/:clinicId").patch(DoctorVerifyMiddleware, deleteClinicPhotoApi);
 router.route("/clinic/get-my-clinic").get(DoctorVerifyMiddleware,getMyClinicsApi)
+router.route("/clinic/get-my-clinic/:search").get(DoctorVerifyMiddleware,clinicMySearchApi)
 router.route("/clinic/get-my-clinic/:id").get(DoctorVerifyMiddleware,getMyClinicByIdApi)
 
 export default router;
