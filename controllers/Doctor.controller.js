@@ -666,14 +666,12 @@ export const deleteClinicPhotoApi = asyncHandler(async (req, res) => {
       clinic.workPhotos = clinic.workPhotos.filter((url) => url !== photoUrl);
     }
 
-    // Save the updated clinic document
     await clinic.save();
 
     return res.status(200).json({
       success: true,
       message: "Photo deleted successfully.",
-      clinicPhotos: clinic.clinicPhotos,
-      workPhotos: clinic.workPhotos,
+ 
     });
   } catch (error) {
     console.error("Error deleting clinic photo: ", error);
