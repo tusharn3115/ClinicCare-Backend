@@ -1,10 +1,9 @@
 import Doctor from "../models/Doctor.model.js";
 import Clinic from "../models/Clinic.model.js";
-import Services from "../models/Services.model.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { uploadOnCloudinary } from "../utils/Cloudinary.js";
 import cloudinary from "cloudinary";
-import fs from "fs";
+import Service from "../models/Services.model.js";
 
 const getPublicIdFromUrl = (url) => {
   const urlParts = url.split("/");
@@ -246,7 +245,7 @@ export const uploadFilesDocumentApi = asyncHandler(async (req, res) => {
       const fileUploads = uploadedFiles[field].map(async (file) => {
         try {
           const uploadResponse = await cloudinary.uploader.upload(file.path, {
-            folder: 'doctors',
+            folder: "doctors",
           });
 
           // Update corresponding field in updatedData
@@ -270,11 +269,7 @@ export const uploadFilesDocumentApi = asyncHandler(async (req, res) => {
     await Promise.all(uploadPromises); // Wait for all file uploads to complete
 
     // Update doctor with new URLs and change status
-    const updatedDoctor = await Doctor.findByIdAndUpdate(
-      doctorId,
-      { ...updatedData, applicationStatus: "submitted" },
-      { new: true, runValidators: true }
-    );
+    const updatedDoctor = await Doctor.findByIdAndUpdate(doctorId, { ...updatedData, applicationStatus: "submitted" }, { new: true, runValidators: true });
 
     return res.status(200).json({
       success: true,
@@ -289,12 +284,13 @@ export const uploadFilesDocumentApi = asyncHandler(async (req, res) => {
   }
 });
 
-
 // get my details
 export const getMyselfDoctor = asyncHandler(async (req, res) => {
   let id = req.user._id;
   try {
-    const doctorData = await Doctor.findById(id).select("-password -lastActiveAt -status -newAccountState -tokenVersion -createdAt -updatedAt -expiredOtpAt -otp -__v -adminMessage -applicationStatus -isVerified");
+    const doctorData = await Doctor.findById(id).select(
+      "-password -lastActiveAt -status -newAccountState -tokenVersion -createdAt -updatedAt -expiredOtpAt -otp -__v -adminMessage -applicationStatus -isVerified"
+    );
 
     return res.status(200).json({ status: true, message: "data fetch successfully", data: doctorData });
   } catch (error) {
@@ -324,7 +320,7 @@ export const addClinicGeneralDetailsApi = asyncHandler(async (req, res) => {
     // If clinicId is provided, update the clinic
     if (clinicId) {
       const existingClinic = await Clinic.findOne({ _id: clinicId, doctorId });
-      
+
       if (!existingClinic) {
         return res.status(404).json({
           success: false,
@@ -470,13 +466,12 @@ export const addClinicWorkingDaysDetailsApi = asyncHandler(async (req, res) => {
 
     // Save the working days to the clinic
     clinic.day = day;
-    let data=await clinic.save();
+    let data = await clinic.save();
 
     return res.status(201).json({
       success: true,
       message: "Clinic working days successfully added",
       clinicId: data._id,
-
     });
   } catch (error) {
     console.error("Error adding clinic phase 2: ", error);
@@ -579,8 +574,7 @@ export const uploadClinicPhotosApi = asyncHandler(async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: "Clinic photos and work photos uploaded successfully"
-      
+      message: "Clinic photos and work photos uploaded successfully",
     });
   } catch (error) {
     console.error("Error uploading clinic photos: ", error);
@@ -671,7 +665,6 @@ export const deleteClinicPhotoApi = asyncHandler(async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Photo deleted successfully.",
- 
     });
   } catch (error) {
     console.error("Error deleting clinic photo: ", error);
@@ -735,13 +728,11 @@ export const getMyClinicsApi = asyncHandler(async (req, res) => {
   }
 });
 
-
-
 export const getMyClinicByIdApi = asyncHandler(async (req, res) => {
   try {
-    const { id } = req.params; 
-    const doctorId = req.user._id; 
-  
+    const { id } = req.params;
+    const doctorId = req.user._id;
+
     const clinic = await Clinic.findById({ _id: id, doctorId });
 
     if (!clinic) {
@@ -754,7 +745,7 @@ export const getMyClinicByIdApi = asyncHandler(async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Clinic retrieved successfully.",
-      data:clinic
+      data: clinic,
     });
   } catch (error) {
     console.error("Error fetching clinic: ", error);
@@ -765,7 +756,6 @@ export const getMyClinicByIdApi = asyncHandler(async (req, res) => {
     });
   }
 });
-
 
 export const clinicMySearchApi = asyncHandler(async (req, res) => {
   try {
@@ -783,9 +773,7 @@ export const clinicMySearchApi = asyncHandler(async (req, res) => {
       ];
     }
 
-    const clinics = await Clinic.find(searchCriteria)
-      .select("-createdAt -updatedAt -__v -lat -long -state -country -fullAddress -clinicPhotos -workPhotos -day -doctorId")
-      .exec();
+    const clinics = await Clinic.find(searchCriteria).select("-createdAt -updatedAt -__v -lat -long -state -country -fullAddress -clinicPhotos -workPhotos -day -doctorId").exec();
 
     return res.status(200).json({
       success: true,
@@ -797,6 +785,169 @@ export const clinicMySearchApi = asyncHandler(async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Error searching for clinics.",
+      error: error.message,
+    });
+  }
+});
+
+// service
+export const getMyServicesApi = asyncHandler(async (req, res) => {
+  try {
+    const doctorId = req.user._id;
+
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+
+    const skip = (page - 1) * limit;
+
+    const totalServices = await Service.countDocuments({ doctorId });
+
+    const totalPages = Math.ceil(totalServices / limit);
+
+    // Ensure the current page is within the valid range
+    if (page > totalPages && totalPages > 0) {
+      return res.status(400).json({
+        success: false,
+        message: `Page ${page} does not exist. The last page is ${totalPages}.`,
+      });
+    }
+
+    // Find services with pagination, sorting, and populate clinic data
+    const services = await Service.find({ doctorId })
+      .populate('clinicId', 'name address') // Populate clinic name and address
+      .select("-createdAt -updatedAt -__v") // Exclude fields if necessary
+      .sort({ createdAt: -1, updatedAt: -1 })
+      .skip(skip) // Skip records based on current page
+      .limit(limit) // Limit the number of records per page
+      .exec();
+
+    return res.status(200).json({
+      success: true,
+      message: "Services retrieved successfully.",
+      data: services,
+      pagination: {
+        currentPage: page,
+        totalPages: totalPages,
+        totalRecords: totalServices,
+        limit: limit,
+        hasPrevPage: page > 1,
+        hasNextPage: page < totalPages,
+      },
+    });
+  } catch (error) {
+    console.error("Error fetching services: ", error);
+    return res.status(500).json({
+      success: false,
+      message: "Error fetching services.",
+      error: error.message,
+    });
+  }
+});
+export const addDoctorServiceApi = async (req, res) => {
+  try {
+    const { treatmentName, specialty, fees, duration, clinicId, description } = req.body;
+
+    const existingService = await Service.findOne({
+      treatmentName,
+      specialty,
+      doctorId: req.user._id,
+      clinicId,
+    });
+
+    if (existingService) {
+      return res.status(400).json({
+        success: false,
+        message: "A service with the same treatment name and specialty already exists for this doctor and clinic.",
+      });
+    }
+
+    // Create a new service instance
+    const newService = new Service({
+      treatmentName,
+      specialty,
+      fees,
+      duration,
+      clinicId,
+      description,
+      doctorId: req.user._id, // Add doctorId from req.user
+    });
+
+    // Save the service to the database
+    await newService.save();
+
+    // Send a success response
+    res.status(201).json({
+      success: true,
+      message: "Service added successfully.",
+      data: newService,
+    });
+  } catch (error) {
+    console.error("Error adding service:", error);
+    res.status(500).json({
+      success: false,
+      message: "Internal server error.",
+      error: error.message,
+    });
+  }
+};
+export const serviceMySearchApi = asyncHandler(async (req, res) => {
+  try {
+    const { search } = req.params; // Expecting search term in params
+    const doctorId = req.user._id; // Get the authenticated user's doctorId
+
+    // Initialize the search criteria
+    const searchCriteria = { doctorId }; 
+
+    // Fetch services based on the doctorId
+    const services = await Service.find(searchCriteria)
+      .populate({
+        path: 'clinicId', // Reference to the Clinic model
+        select: 'name', // Select only the name field
+      })
+      .exec();
+
+    // If there's a search term, filter the services based on the term
+    if (search) {
+      const regex = new RegExp(search, 'i'); // Create a case-insensitive regex for search
+      const filteredServices = services.filter(service => {
+        const clinicName = service.clinicId ? service.clinicId.name : '';
+        return (
+          clinicName.match(regex) || // Match by clinic name
+          service.treatmentName.match(regex) || // Match by treatment name
+          service.specialty.match(regex) || // Match by specialty
+          service.fees.toString().match(regex) || // Match by fees as a string
+          service.duration.toString().match(regex) // Match by duration as a string
+        );
+      });
+
+      // Check if any services matched the filter
+      if (filteredServices.length === 0) {
+        return res.status(200).json({
+          success: false,
+          data:[],
+          message: "No services found matching your search criteria.",
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: "Services retrieved successfully.",
+        data: filteredServices,
+      });
+    }
+
+    // If no search term is provided, return all services for the doctor
+    return res.status(200).json({
+      success: true,
+      message: "Services retrieved successfully.",
+      data: services,
+    });
+    
+  } catch (error) {
+    console.error("Error searching for services: ", error);
+    return res.status(500).json({
+      success: false,
+      message: "Error searching for services.",
       error: error.message,
     });
   }

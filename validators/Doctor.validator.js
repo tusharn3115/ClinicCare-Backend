@@ -114,3 +114,58 @@ export const clinicPhase3Validator = [
       return true;
     }),
 ];
+
+
+export const serviceValidator = [
+  body('treatmentName')
+    .trim()
+    .notEmpty()
+    .withMessage('Treatment name is required.')
+    .isString()
+    .withMessage('Treatment name must be a string.'),
+  
+  body('specialty')
+    .trim()
+    .notEmpty()
+    .withMessage('Specialty is required.')
+    .isString()
+    .withMessage('Specialty must be a string.'),
+  
+  body('fees')
+    .notEmpty()
+    .withMessage('Fees are required.')
+    .isNumeric()
+    .withMessage('Fees must be a number.')
+    .custom(value => {
+      if (value <= 0) {
+        throw new Error('Fees must be a positive number.');
+      }
+      return true;
+    }),
+
+  body('duration')
+    .notEmpty()
+    .withMessage('Duration is required.')
+    .isNumeric()
+    .withMessage('Duration must be a number.')
+    .custom(value => {
+      if (value < 1) {
+        throw new Error('Duration must be at least 1 minute.');
+      }
+      return true;
+    }),
+  
+  body('clinicId')
+    .trim()
+    .notEmpty()
+    .withMessage('Clinic ID is required.')
+    .isString()
+    .withMessage('Clinic ID must be a string.'),
+  
+  body('description')
+    .trim()
+    .notEmpty()
+    .withMessage('Description is required.')
+    .isString()
+    .withMessage('Description must be a string.'),
+];

@@ -9,7 +9,7 @@ const ServiceSchema = new Schema(
       ref: "Doctor",
       required: true,
     },
-    serviceName: {
+    treatmentName: {
       type: String,
       required: true,
       trim: true,
@@ -29,6 +29,10 @@ const ServiceSchema = new Schema(
     clinicId: {
       type: Schema.Types.ObjectId,
       ref: "Clinic",
+      required: true,
+    },
+    specialty: {
+      type: String,
       required: true,
     },
   },

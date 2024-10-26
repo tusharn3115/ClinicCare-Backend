@@ -4,18 +4,20 @@ import { DoctorVerifyMiddleware } from "../middlewares/DoctorVerifyMiddleware.js
 import {
   addClinicGeneralDetailsApi,
   addClinicWorkingDaysDetailsApi,
+  addDoctorServiceApi,
   clinicMySearchApi,
   deleteClinicPhotoApi,
-  
   getMyClinicByIdApi,
   getMyClinicsApi,
   getMyselfDoctor,
+  getMyServicesApi,
+  serviceMySearchApi,
   uploadClinicPhotosApi,
   uploadDoctorPersonalDetailsApi,
   uploadDoctorQualificationDetailsApi,
   uploadFilesDocumentApi,
 } from "../controllers/Doctor.controller.js";
-import { clinicPhase1Validator, clinicPhase2Validator, doctorPersonalUpdateValidator, doctorQualificationUpdateValidator } from "../validators/Doctor.validator.js";
+import { clinicPhase1Validator, clinicPhase2Validator, doctorPersonalUpdateValidator, doctorQualificationUpdateValidator, serviceValidator } from "../validators/Doctor.validator.js";
 import { upload } from "../middlewares/multer.middleware.js";
 import { uploadMultiple } from "../middlewares/multerMultiple.middleware.js";
 const router = Router();
@@ -104,5 +106,22 @@ router.route("/clinic/delete-clinic-photo/:clinicId").patch(DoctorVerifyMiddlewa
 router.route("/clinic/get-my-clinic").get(DoctorVerifyMiddleware,getMyClinicsApi)
 router.route("/clinic/get-my-clinic/:search").get(DoctorVerifyMiddleware,clinicMySearchApi)
 router.route("/clinic/get-my-clinic/:id").get(DoctorVerifyMiddleware,getMyClinicByIdApi)
+
+
+// services
+router.route("/service/get-my-service").get(DoctorVerifyMiddleware,getMyServicesApi)
+router.route("/service/get-my-service/:search").get(DoctorVerifyMiddleware,serviceMySearchApi)
+router.route("/service/add-service").post(
+  DoctorVerifyMiddleware,
+  serviceValidator,
+  (req, res, next) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ success: false, message: errors.array() });
+    }
+    next();
+  },
+  addDoctorServiceApi
+);
 
 export default router;
