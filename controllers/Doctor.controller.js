@@ -687,7 +687,7 @@ export const getMyClinicsApi = asyncHandler(async (req, res) => {
   try {
     const doctorId = req.user._id;
 
-    const clinics = await Clinic.find({ doctorId });
+    const clinics = await Clinic.find({ doctorId }).select("-createdAt  -updatedAt -__v -lat -long -state -country  -fullAddress -clinicPhotos -workPhotos -day doctorId ");
 
     // Check if any clinics were found
     if (clinics.length === 0) {
@@ -700,7 +700,7 @@ export const getMyClinicsApi = asyncHandler(async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Clinics retrieved successfully.",
-      clinics,
+      data:clinics,
     });
   } catch (error) {
     console.error("Error fetching clinics: ", error);
