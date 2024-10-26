@@ -93,8 +93,8 @@ router.route("/clinic/add-clinic-working-days-details/:clinicId").patch(
 router.route("/clinic/upload-clinic-photos/:clinicId").patch(
   DoctorVerifyMiddleware,
   uploadMultiple.fields([
-    { name: "clinicPhotos", maxCount: 10 },
-    { name: "workPhotos", maxCount: 10 },
+    { name: "clinicPhotos", maxCount: 50 },
+    { name: "workPhotos", maxCount: 50 },
   ]),
   uploadClinicPhotosApi
 );

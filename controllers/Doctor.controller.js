@@ -470,11 +470,13 @@ export const addClinicWorkingDaysDetailsApi = asyncHandler(async (req, res) => {
 
     // Save the working days to the clinic
     clinic.day = day;
-    await clinic.save();
+    let data=await clinic.save();
 
     return res.status(201).json({
-      status: 200,
+      success: true,
       message: "Clinic working days successfully added",
+      clinicId: data._id,
+
     });
   } catch (error) {
     console.error("Error adding clinic phase 2: ", error);
@@ -491,6 +493,7 @@ export const uploadClinicPhotosApi = asyncHandler(async (req, res) => {
     clinicPhotos: [],
     workPhotos: [],
   };
+
   try {
     if (!req.files || (req.files.clinicPhotos?.length === 0 && req.files.workPhotos?.length === 0)) {
       return res.status(400).json({
@@ -525,7 +528,7 @@ export const uploadClinicPhotosApi = asyncHandler(async (req, res) => {
       });
     }
 
-    // Collect uploaded file paths
+    // Collect uploaded file arrays
     const clinicPhotosFiles = req.files["clinicPhotos"] || [];
     const workPhotosFiles = req.files["workPhotos"] || [];
 
@@ -534,65 +537,50 @@ export const uploadClinicPhotosApi = asyncHandler(async (req, res) => {
 
     // Upload clinic photos to Cloudinary
     for (const file of clinicPhotosFiles) {
-      const localFilePath = file.path; // Get the path of the uploaded file
-      uploadedFiles.clinicPhotos.push(localFilePath); // Track uploaded file path
-
-      const uploadPromise = uploadOnCloudinary(localFilePath).then((uploadResponse) => {
-        if (uploadResponse.statusCode === 200) {
-          return uploadResponse.data.secure_url;
-        } else {
-          throw new Error(uploadResponse.message);
-        }
-      });
+      const uploadPromise = uploadOnCloudinary(file.path) // Upload directly from file
+        .then((uploadResponse) => {
+          if (uploadResponse.statusCode === 200) {
+            uploadedFiles.clinicPhotos.push(uploadResponse.data.secure_url); // Store URL
+            return uploadResponse.data.secure_url;
+          } else {
+            throw new Error(uploadResponse.message);
+          }
+        });
       uploadPromises.push(uploadPromise);
     }
 
     // Upload work photos to Cloudinary
     for (const file of workPhotosFiles) {
-      const localFilePath = file.path; // Get the path of the uploaded file
-      uploadedFiles.workPhotos.push(localFilePath); // Track uploaded file path
-
-      const uploadPromise = uploadOnCloudinary(localFilePath).then((uploadResponse) => {
-        if (uploadResponse.statusCode === 200) {
-          return uploadResponse.data.secure_url; // Return the URL
-        } else {
-          throw new Error(uploadResponse.message);
-        }
-      });
+      const uploadPromise = uploadOnCloudinary(file.path) // Upload directly from file
+        .then((uploadResponse) => {
+          if (uploadResponse.statusCode === 200) {
+            uploadedFiles.workPhotos.push(uploadResponse.data.secure_url); // Store URL
+            return uploadResponse.data.secure_url; // Return the URL
+          } else {
+            throw new Error(uploadResponse.message);
+          }
+        });
       uploadPromises.push(uploadPromise);
     }
 
     // Wait for all uploads to complete and get the URLs
-    const uploadedUrls = await Promise.all(uploadPromises);
-
-    // Separate the URLs into clinic and work photos
-    const [uploadedClinicPhotos, uploadedWorkPhotos] = [uploadedUrls.slice(0, clinicPhotosFiles.length), uploadedUrls.slice(clinicPhotosFiles.length)];
+    await Promise.all(uploadPromises);
 
     // Update clinic photos
-    if (uploadedClinicPhotos.length > 0) {
-      clinic.clinicPhotos.push(...uploadedClinicPhotos);
+    if (uploadedFiles.clinicPhotos.length > 0) {
+      clinic.clinicPhotos.push(...uploadedFiles.clinicPhotos);
     }
-    if (uploadedWorkPhotos.length > 0) {
-      clinic.workPhotos.push(...uploadedWorkPhotos);
+    if (uploadedFiles.workPhotos.length > 0) {
+      clinic.workPhotos.push(...uploadedFiles.workPhotos);
     }
 
     // Save the updated clinic document
     await clinic.save();
 
-    // Now delete all local files after successful upload
-    try {
-      for (const filePath of [...uploadedFiles.clinicPhotos, ...uploadedFiles.workPhotos]) {
-        await fs.unlink(filePath);
-      }
-    } catch (err) {
-      console.error("Error deleting files after upload:", err);
-    }
-
     return res.status(200).json({
       success: true,
-      message: "Clinic photos and work photos uploaded successfully",
-      clinicPhotos: clinic.clinicPhotos,
-      workPhotos: clinic.workPhotos,
+      message: "Clinic photos and work photos uploaded successfully"
+      
     });
   } catch (error) {
     console.error("Error uploading clinic photos: ", error);
