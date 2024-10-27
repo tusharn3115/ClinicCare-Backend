@@ -2,9 +2,12 @@ import { Router } from "express";
 import { validationResult } from "express-validator";
 import {
   adminChangePasswordApi,
+  adminSearchApi,
   changeDoctorStatusApi,
   createAdminAccountApi,
+  createAdminAccountPermissionApi,
   createDoctorApi,
+  getAllAdminsApi,
   getAllSubmittedDocumentsApi,
   getDoctorByIdAdminApi,
   getMeActiveAdminDetailsApi,
@@ -36,6 +39,29 @@ router.route("/create-account").post(
     next();
   },
   createAdminAccountApi
+);
+router.route("/get-all-admin").get(
+  AdminVerifyMiddleware,
+  getAllAdminsApi
+);
+router.route("/get-all-admin/:search").get(
+  AdminVerifyMiddleware,
+  adminSearchApi
+);
+
+
+
+
+router.route("/create-admin-account-permission").post(
+  AdminVerifyMiddleware,adminRegisterValidation,
+  (req, res, next) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ success: false, message: errors.array() });
+    }
+    next();
+  },
+  createAdminAccountPermissionApi
 );
 
 router.route("/otp-verification").patch(

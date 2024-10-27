@@ -1,4 +1,4 @@
-import { handleOtpGenerationAdmin, handleVerifiedAdmin, sendOtpEmailToDoctor } from "../handlers/Admin.handler.js";
+import {  handleOtpGenerationAdmin, handleVerifiedAdmin, sendAdminCreateEmail, sendOtpEmailToDoctor } from "../handlers/Admin.handler.js";
 import Admin from "../models/Admin.model.js";
 import Doctor from "../models/Doctor.model.js";
 import User from "../models/User.model.js";
@@ -6,6 +6,9 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import mongoose from "mongoose";
 import { completedDoctorAccountTemplate, rejectedDoctorAccountTemplate, bannedDoctorAccountTemplate } from "../utils/EmailTemplate/OtpTemplateTheme.js";
 import { sendEmail } from "../utils/SendEmail.js";
+import { parse, isValid } from 'date-fns'; // Import necessary date-fns functions
+
+
 
 // get active admin data
 export const getMeActiveAdminDetailsApi = async (req, res) => {
@@ -76,6 +79,64 @@ export const createAdminAccountApi = async (req, res) => {
     // Handle OTP generation for the new admin
     return handleOtpGenerationAdmin(newAdmin, res);
   } catch (error) {
+    // Catch and return server error
+    return res.status(500).json({
+      email,
+      success: false,
+      message: "Server error.",
+      error: error.message,
+    });
+  }
+};
+
+export const createAdminAccountPermissionApi = async (req, res) => {
+  const { name, email, mobile, password, permission } = req.body;
+  try {
+    // Check if the user has permission to create an admin account
+    if (req.user.permission !== "all") {
+      return res.status(403).json({
+        success: false,
+        message: "You don't have permission to create an admin.",
+      });
+    }
+
+    const existingEmail = await Promise.all([Admin.findOne({ email }), User.findOne({ email }), Doctor.findOne({ email })]);
+
+    if (existingEmail.some((doc) => doc)) {
+      return res.status(400).json({
+        success: false,
+        message: "This email is already associated with another account.",
+      });
+    }
+
+    // Check if any admin exists with the same mobile number
+    const existingAdmin = await Admin.findOne({ mobile });
+
+    if (existingAdmin) {
+      if (existingAdmin.isVerified) {
+        return res.status(400).json({
+          success: false,
+          message: "Admin already exists with this mobile number.",
+        });
+      }
+    }
+
+    const newAdmin = new Admin({
+      name,
+      email,
+      mobile,
+      password,
+      permission,
+    });
+    let admin = await newAdmin.save();
+    await sendAdminCreateEmail(admin);
+    return res.status(201).json({
+      message: "Admin account created successfully. Invite sent to admin for login.",
+      success: true,
+      email: admin.email,
+    });
+  } catch (error) {
+    console.log(error)
     // Catch and return server error
     return res.status(500).json({
       email,
@@ -240,6 +301,182 @@ export const createDoctorApi = async (req, res) => {
     });
   }
 };
+export const getAllAdminsApi = async (req, res) => {
+  try {
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+    const skip = (page - 1) * limit;
+
+    // Total count of admins for pagination
+    const totalAdmins = await Admin.countDocuments();
+
+    // Calculate total pages
+    const totalPages = Math.ceil(totalAdmins / limit);
+
+    // Ensure the requested page is within the valid range
+    if (page > totalPages && totalPages > 0) {
+      return res.status(400).json({
+        success: false,
+        message: `Page ${page} does not exist. The last page is ${totalPages}.`,
+      });
+    }
+
+    // Fetch admins with pagination and sorting
+    const admins = await Admin.find()
+      .sort({ createdAt: -1, updatedAt: -1 })
+      .select({
+        password: 0,
+        otp: 0,
+        expiredOtpAt: 0,
+        tokenVersion: 0,
+        activeDeviceExpiresAt:0,
+        updatedAt:0,
+        createdAt:0,
+        isSuperAdmin:0,
+        isVerified:0,
+
+        __v: 0,
+      })
+      .skip(skip)
+      .limit(limit)
+      .exec();
+
+    return res.status(200).json({
+      success: true,
+      message: "Admins retrieved successfully.",
+      data: admins,
+      pagination: {
+        currentPage: page,
+        totalPages: totalPages,
+        totalRecords: totalAdmins,
+        limit: limit,
+        hasPrevPage: page > 1,
+        hasNextPage: page < totalPages,
+      },
+    });
+  } catch (error) {
+    console.error("Error fetching admins: ", error);
+    return res.status(500).json({
+      success: false,
+      message: "Error fetching admins.",
+      error: error.message,
+    });
+  }
+};
+
+
+export const adminSearchApi = asyncHandler(async (req, res) => {
+  try {
+    const { search } = req.params; 
+    const searchCriteria = {}; 
+
+    // Check for "online" and allow partial match "on"
+    if (search.toLowerCase().startsWith('on')) {
+      searchCriteria.activeDevice = 1; // Active device is 1
+    } 
+    // Check for "offline" and allow partial match "off"
+    else if (search.toLowerCase().startsWith('off')) {
+      searchCriteria.activeDevice = 0; // Active device is 0
+    } 
+    // If searching for a date or time
+    else {
+      // Regex patterns
+      const fullDateTimeRegex = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/; // Matches "YYYY-MM-DD HH:mm:ss"
+      const dateRegex = /^\d{4}-\d{2}-\d{2}$/; // Matches "YYYY-MM-DD"
+      const timeRegex = /^\d{2}:\d{2}:\d{2}$/; // Matches "HH:mm:ss"
+      const yearRegex = /^\d{4}$/; // Matches "YYYY"
+      const monthRegex = /^\d{4}-\d{2}$/; // Matches "YYYY-MM"
+
+      let utcDateStart, utcDateEnd;
+
+      // Try parsing the search input
+      if (fullDateTimeRegex.test(search)) {
+        // Parse the full date and time
+        const dateParts = search.split(' ');
+        const date = dateParts[0];
+        const time = dateParts[1];
+
+        // Convert IST to UTC (subtract 5 hours 30 minutes)
+        const [year, month, day] = date.split('-').map(Number);
+        const [hour, minute, second] = time.split(':').map(Number);
+        utcDateStart = new Date(Date.UTC(year, month - 1, day, hour - 5, minute - 30, second));
+        utcDateEnd = new Date(utcDateStart.getTime() + 1000); // Match for one second later
+      } else if (dateRegex.test(search)) {
+        // If searching by date only (YYYY-MM-DD)
+        const [year, month, day] = search.split('-').map(Number);
+        utcDateStart = new Date(Date.UTC(year, month - 1, day, 0, 0, 0)); // Start of the day in UTC
+        utcDateEnd = new Date(Date.UTC(year, month - 1, day, 23, 59, 59)); // End of the day in UTC
+      } else if (timeRegex.test(search)) {
+        // If searching by time only (HH:mm:ss), match all dates at this time
+        const [hour, minute, second] = search.split(':').map(Number);
+        
+        // Set the UTC search criteria to find all records matching the specified time
+        const currentDate = new Date(); // Get the current date
+        utcDateStart = new Date(Date.UTC(currentDate.getUTCFullYear(), currentDate.getUTCMonth(), currentDate.getUTCDate(), hour - 5, minute - 30, second));
+        utcDateEnd = new Date(utcDateStart.getTime() + 1000); // Match for one second later
+      } else if (yearRegex.test(search)) {
+        // If searching by year (YYYY)
+        const year = Number(search);
+        utcDateStart = new Date(Date.UTC(year, 0, 1, 0, 0, 0)); // Start of the year in UTC
+        utcDateEnd = new Date(Date.UTC(year + 1, 0, 1, 0, 0, 0)); // Start of the next year in UTC
+      } else if (monthRegex.test(search)) {
+        // If searching by month (YYYY-MM)
+        const [year, month] = search.split('-').map(Number);
+        utcDateStart = new Date(Date.UTC(year, month - 1, 1, 0, 0, 0)); // Start of the month in UTC
+        utcDateEnd = new Date(Date.UTC(year, month, 1, 0, 0, 0)); // Start of the next month in UTC
+      }
+
+      // If we have valid start and end dates for lastActiveAt search criteria
+      if (utcDateStart && utcDateEnd) {
+        searchCriteria.lastActiveAt = {
+          $gte: utcDateStart,
+          $lt: utcDateEnd,
+        };
+      } else {
+        // Fallback to general search if no date match
+        const regex = new RegExp(search, 'i'); // Case-insensitive regex for search
+        searchCriteria.$or = [
+          { name: { $regex: regex } },
+          { email: { $regex: regex } },
+          { mobile: { $regex: regex } },
+          { permission: { $regex: regex } },
+        ];
+      }
+    }
+
+    // Fetch admins based on the search criteria
+    const admins = await Admin.find(searchCriteria).exec();
+
+    // If no admins matched the filter
+    if (admins.length === 0) {
+      return res.status(200).json({
+        success: false,
+        data: [],
+        message: "No admins found matching your search criteria.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Admins retrieved successfully.",
+      data: admins,
+    });
+
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Error searching for admins.",
+      error: error.message,
+    });
+  }
+});
+
+
+
+
+
+
+
 
 // get all submitted documents of doctor for verification [All]
 export const getAllSubmittedDocumentsApi = asyncHandler(async (req, res) => {
@@ -316,6 +553,9 @@ export const getAllSubmittedDocumentsApi = asyncHandler(async (req, res) => {
     });
   }
 });
+
+
+
 
 // only single data fetch
 export const getDoctorByIdAdminApi = asyncHandler(async (req, res) => {
@@ -501,7 +741,6 @@ export const searchDoctorsSubmittedApi = asyncHandler(async (req, res) => {
     const searchCriteria = {
       applicationStatus: "submitted",
     };
-
 
     if (search) {
       searchCriteria.$or = [

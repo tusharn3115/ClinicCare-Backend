@@ -67,6 +67,89 @@ export const adminLoginOtpSendTemplate = (otp, email) => {
 };
 
 
+export const adminLoginPermissionTemplate = (name, permission,email) => {
+  return `
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <style>
+          body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f7fa;
+            margin: 0;
+            padding: 0;
+          }
+          .container {
+            background-color: #ffffff;
+            margin: 0 auto;
+            padding: 40px 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            max-width: 600px;
+            text-align: center;
+          }
+          h1 {
+            color: #333333;
+            font-size: 28px;
+            margin-bottom: 20px;
+            font-weight: bold;
+          }
+          p {
+            color: #666666;
+            font-size: 16px;
+            margin-bottom: 20px;
+          }
+          .permissions {
+            font-size: 18px;
+            color: #17a2b8;
+            font-weight: bold;
+            margin: 20px 0;
+          }
+          .footer {
+            margin-top: 20px;
+            font-size: 14px;
+            color: #aaaaaa;
+          }
+          .footer a {
+            color: #0062cc;
+            text-decoration: none;
+          }
+          .footer a:hover {
+            text-decoration: underline;
+          }
+          .button {
+            display: inline-block;
+            padding: 12px 24px;
+            font-size: 16px;
+            color: #ffffff;
+            background-color: #28a745;
+            border-radius: 4px;
+            text-decoration: none;
+            margin-top: 20px;
+          }
+          .logo {
+            margin: 20px 0;
+          }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <h1>Hello ${name},</h1>
+          <p>Congratulations! You have been granted admin access on Clinic Care.</p>
+          <p>You now have the following permissions:</p>
+          <div class="permissions">${permission}</div>
+          <p>To log in and start managing Clinic Care, click the button below:</p>
+          <a href="https://clinic-care-three.vercel.app/auth/login" class="button">Log In to Clinic Care</a>
+          <p class="footer">If you did not request this access or have any questions, please contact support.</p>
+       <p class="footer">This email is meant for ${email}</p>
+          </div>
+      </body>
+    </html>
+  `;
+};
+
+
+
 
 export const forgotPasswordOtpTemplate = (otp, email) => {
   return `

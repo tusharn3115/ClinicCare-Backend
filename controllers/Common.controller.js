@@ -2,8 +2,8 @@ import { sendOtpEmailCommon } from "../handlers/Common.handler.js";
 import Admin from "../models/Admin.model.js";
 import Doctor from "../models/Doctor.model.js";
 import User from "../models/User.model.js";
-import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+import { asyncHandler } from "../utils/asyncHandler.js";
 
 export const requestPasswordResetOtpApi = async (req, res) => {
   const { email } = req.body;
@@ -257,7 +257,7 @@ export const LoginApi = async (req, res) => {
 
 
 
-export const verifyOtpForLoginApi = async (req, res) => {
+export const verifyOtpForLoginApi = asyncHandler(async (req, res) => {
   const { email, otp } = req.body;
 
   try {
@@ -293,18 +293,29 @@ export const verifyOtpForLoginApi = async (req, res) => {
       });
     }
 
+    // Reset activeDevice to 0 if it's currently 1 and update timestamps
     if (admin.activeDevice === 1) {
       admin.activeDevice = 0;
-      admin.activeDeviceExpiresAt = now;
+      admin.activeDeviceExpiresAt = now; // Set activeDevice to 0 immediately
     }
 
+    // Now set activeDevice to 1 for the current session
     admin.activeDevice = 1;
-    admin.lastLogin = now;
-    admin.lastActiveAt = now;
+    admin.lastActiveAt = now; // Update the last active time
     admin.activeDeviceExpiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000); // Set expiration time to 24 hours later
 
-    admin.tokenVersion += 1;
+    admin.tokenVersion += 1; // Increment the token version
 
+    // Set isVerified to true if not already verified
+    if (!admin.isVerified) {
+      admin.isVerified = true;
+    }
+
+    // Clear the OTP fields after successful verification
+    admin.otp = null;
+    admin.expiredOtpAt = null;
+
+    // Create JWT token
     const token = jwt.sign(
       {
         id: admin._id,
@@ -315,12 +326,10 @@ export const verifyOtpForLoginApi = async (req, res) => {
         tokenVersion: admin.tokenVersion,
       },
       process.env.JWT_SECRET,
-      { expiresIn: "1d" }
+      { expiresIn: "1d" } // Token expires in 1 day
     );
 
-    admin.otp = null;
-    admin.expiredOtpAt = null;
-
+    // Save the updated admin document
     await admin.save();
 
     // Return the token directly in the response
@@ -328,15 +337,15 @@ export const verifyOtpForLoginApi = async (req, res) => {
       success: true,
       message: "Login successful.",
       role: "admin",
-      token, // Return the token in the response
+      token,
       permission: admin.permission,
     });
   } catch (error) {
-    console.error(error);
+    console.error("Error in OTP verification:", error);
     return res.status(500).json({
       success: false,
       message: "Server error.",
       error: error.message,
     });
   }
-};
+});

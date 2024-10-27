@@ -1,10 +1,25 @@
-import { adminLoginOtpSendTemplate, doctorAccountCreateTemplate } from "../utils/EmailTemplate/OtpTemplateTheme.js";
+import { adminLoginOtpSendTemplate, adminLoginPermissionTemplate, doctorAccountCreateTemplate } from "../utils/EmailTemplate/OtpTemplateTheme.js";
 import { sendEmail } from "../utils/SendEmail.js";
 
+
+
+
+export const convertToIST = (utcDate) => {
+  const date = new Date(utcDate);
+  const utcTime = date.getTime();
+  const istOffset = 5.5 * 60 * 60 * 1000; // IST offset in milliseconds
+  const istDate = new Date(utcTime + istOffset);
+
+  return istDate.toISOString().replace("T", " ").substring(0, 19); // Format to 'YYYY-MM-DD HH:MM:SS'
+};
 // create admin account
 export const sendOtpEmail = async (admin) => {
   const emailContent = adminLoginOtpSendTemplate(admin.otp, admin.email);
   await sendEmail(admin.email, "Admin Verification OTP - Clinic Care", emailContent);
+};
+export const sendAdminCreateEmail = async (admin) => {
+  const emailContent = adminLoginPermissionTemplate(admin.name, admin.permission, admin.email);
+  await sendEmail(admin.email, "Clinic Care Admin Access - Permissions Granted", emailContent);
 };
 
 export const handleOtpGenerationAdmin = async (admin, res, isExistingAdmin = false) => {
@@ -34,14 +49,10 @@ export const handleVerifiedAdmin = (res) => {
   });
 };
 
-
-export const sendOtpEmailToDoctor = async (doctor,password) => {
-  const emailContent = doctorAccountCreateTemplate(doctor.name, doctor.email,password);
+export const sendOtpEmailToDoctor = async (doctor, password) => {
+  const emailContent = doctorAccountCreateTemplate(doctor.name, doctor.email, password);
   await sendEmail(doctor.email, "Your clinicCare Account Credentials - Clinic Care", emailContent);
 };
-
-
-
 
 export const sendOtpEmailForDoctorAccountCompleted = async (admin) => {
   const emailContent = adminLoginOtpSendTemplate(admin.otp, admin.email);
