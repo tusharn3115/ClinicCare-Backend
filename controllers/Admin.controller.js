@@ -471,10 +471,75 @@ export const adminSearchApi = asyncHandler(async (req, res) => {
   }
 });
 
+export const deleteAdminApi = asyncHandler(async (req, res) => {
+  const { adminId } = req.params; // Expecting the admin ID to delete in the request parameters
 
+  try {
+    // Get the current admin's details from the database
+    const currentAdmin = await Admin.findById(req.user._id);
+    
+    if (!currentAdmin) {
+      return res.status(404).json({
+        success: false,
+        message: "Current admin not found.",
+      });
+    }
 
+    // Find the admin to be deleted
+    const adminToDelete = await Admin.findById(adminId);
+    
+    if (!adminToDelete) {
+      return res.status(404).json({
+        success: false,
+        message: "Admin not found.",
+      });
+    }
 
+    // Check if the current admin is trying to delete themselves
+    if (currentAdmin._id.toString() === adminId) {
+      return res.status(403).json({
+        success: false,
+        message: "You cannot delete your own account.",
+      });
+    }
 
+    // Check if the current admin has permission to delete
+    if (currentAdmin.permission !== 'all' && currentAdmin.permission !== 'delete') {
+      return res.status(403).json({
+        success: false,
+        message: "You do not have permission to delete this admin.",
+      });
+    }
+
+    // Log current and admin to delete createdAt for debugging
+    console.log(`Current Admin Created At: ${currentAdmin.createdAt}`);
+    console.log(`Admin To Delete Created At: ${adminToDelete.createdAt}`);
+
+    // Check if the admin to be deleted is older than the current admin
+    if (adminToDelete.createdAt < currentAdmin.createdAt) {
+      return res.status(403).json({
+        success: false,
+        message: "You can only delete admins created after your own account.",
+      });
+    }
+
+    // Delete the admin
+    await Admin.findByIdAndDelete(adminId);
+
+    return res.status(200).json({
+      success: true,
+      message: "Admin deleted successfully.",
+    });
+    
+  } catch (error) {
+    console.error("Error deleting admin: ", error);
+    return res.status(500).json({
+      success: false,
+      message: "Server error.",
+      error: error.message,
+    });
+  }
+});
 
 
 

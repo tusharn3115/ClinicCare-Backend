@@ -7,6 +7,7 @@ import {
   createAdminAccountApi,
   createAdminAccountPermissionApi,
   createDoctorApi,
+  deleteAdminApi,
   getAllAdminsApi,
   getAllSubmittedDocumentsApi,
   getDoctorByIdAdminApi,
@@ -47,6 +48,10 @@ router.route("/get-all-admin").get(
 router.route("/get-all-admin/:search").get(
   AdminVerifyMiddleware,
   adminSearchApi
+);
+router.route("/delete-admin/:adminId").delete(
+  AdminVerifyMiddleware,
+  deleteAdminApi
 );
 
 
