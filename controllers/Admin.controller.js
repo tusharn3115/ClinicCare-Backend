@@ -93,13 +93,18 @@ export const createAdminAccountPermissionApi = async (req, res) => {
   const { name, email, mobile, password, permission } = req.body;
   try {
     // Check if the user has permission to create an admin account
-    if (req.user.permission !== "all") {
+    if (!["all", "create"].includes(req.user.permission)) {
       return res.status(403).json({
         success: false,
         message: "You don't have permission to create an admin.",
       });
     }
-
+    if (req.user.permission === "create" && permission === "all") {
+      return res.status(403).json({
+        success: false,
+        message: "You can't assign 'all' permission.",
+      });
+    }
     const existingEmail = await Promise.all([Admin.findOne({ email }), User.findOne({ email }), Doctor.findOne({ email })]);
 
     if (existingEmail.some((doc) => doc)) {
