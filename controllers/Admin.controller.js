@@ -67,17 +67,7 @@ export const createAdminAccountApi = async (req, res) => {
       }
     }
 
-    // Create new admin if no existing email or mobile conflict is found
-    const newAdmin = new Admin({
-      name,
-      email,
-      mobile,
-      password,
-      permission,
-    });
-
-    // Handle OTP generation for the new admin
-    return handleOtpGenerationAdmin(newAdmin, res);
+    
   } catch (error) {
     // Catch and return server error
     return res.status(500).json({

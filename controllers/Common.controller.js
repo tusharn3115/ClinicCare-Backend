@@ -311,6 +311,11 @@ export const verifyOtpForLoginApi = asyncHandler(async (req, res) => {
       admin.isVerified = true;
     }
 
+    // Check and update isSuperAdmin based on conditions
+    if (req.user.permission === "all" && !admin.isSuperAdmin && !admin.isVerified) {
+      admin.isSuperAdmin = true;
+    }
+
     // Clear the OTP fields after successful verification
     admin.otp = null;
     admin.expiredOtpAt = null;
