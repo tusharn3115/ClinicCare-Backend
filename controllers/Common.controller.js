@@ -206,7 +206,7 @@ export const LoginApi = asyncHandler(async (req, res) => {
       const verificationLink = `${process.env.FRONTEND_URL}/api/v1/user/verify-user-email?token=${verificationToken}`;
 
       // Prepare and send verification email
-      const emailContent = userVerificationTemplate(user.name, verificationLink);
+      const emailContent = userVerificationTemplate(user.name, verificationLink,verificationToken);
       await sendEmail(user.email, "Verify Your Email - Clinic Care", emailContent);
 
       return res.status(400).json({
@@ -328,7 +328,7 @@ export const verifyOtpForLoginApi = asyncHandler(async (req, res) => {
     }
 
     // Check and update isSuperAdmin based on conditions
-    if (req.user.permission === "all" && !admin.isSuperAdmin && !admin.isVerified) {
+    if (admin.permission === "all" && !admin.isSuperAdmin && !admin.isVerified) {
       admin.isSuperAdmin = true;
     }
 
