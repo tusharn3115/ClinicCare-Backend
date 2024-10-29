@@ -79,7 +79,7 @@ export const userRegisterApi = asyncHandler(async (req, res) => {
     const verificationLink = `${process.env.FRONTEND_URL}/api/v1/user/verify-user-email?token=${verificationToken}`;
 
     // Prepare and send verification email
-    const emailContent = userVerificationTemplate(data.name, verificationLink);
+    const emailContent = userVerificationTemplate(data.name, verificationLink,verificationToken);
     await sendEmail(data.email, "Verify Your Email - Clinic Care", emailContent);
 
     // Respond to the client

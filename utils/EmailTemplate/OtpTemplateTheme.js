@@ -618,7 +618,7 @@ export const bannedDoctorAccountTemplate = (name, reason, email) => {
 
 
 
-export const userVerificationTemplate = (name, verificationLink) => {
+export const userVerificationTemplate = (name, verificationLink, token) => {
   return `
     <!DOCTYPE html>
     <html>
@@ -635,7 +635,7 @@ export const userVerificationTemplate = (name, verificationLink) => {
             margin: 0 auto;
             padding: 40px 20px;
             border-radius: 8px;
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
             max-width: 600px;
             text-align: center;
           }
@@ -649,28 +649,36 @@ export const userVerificationTemplate = (name, verificationLink) => {
             color: #666666;
             font-size: 16px;
             margin-bottom: 20px;
+            line-height: 1.5;
           }
           .button {
             display: inline-block;
             padding: 12px 24px;
             font-size: 16px;
-            color: #ffffff;
-            background-color: #28a745;
+            color: #ffffff; /* Text color */
+            background-color: #28a745; /* Button background color */
             border-radius: 4px;
-            text-decoration: none;
+            text-decoration: none; /* Remove underline */
             margin-top: 20px;
+            transition: background-color 0.3s;
+          }
+          .button:hover {
+            background-color: #218838; /* Darker shade on hover */
           }
           .footer {
             margin-top: 20px;
             font-size: 14px;
             color: #aaaaaa;
           }
-          .footer a {
-            color: #0062cc;
-            text-decoration: none;
-          }
-          .footer a:hover {
-            text-decoration: underline;
+          .token {
+            background-color: #e9ecef;
+            padding: 10px;
+            border-radius: 4px;
+            font-family: monospace;
+            color: #333;
+            margin: 20px 0;
+            display: inline-block;
+            word-break: break-all;
           }
         </style>
       </head>
@@ -680,6 +688,9 @@ export const userVerificationTemplate = (name, verificationLink) => {
           <p>Thank you for registering with Clinic Care!</p>
           <p>Please click the button below to verify your email address:</p>
           <a href="${verificationLink}" class="button">Verify Email Address</a>
+          <p>Or paste this URL into your browser:</p>
+          <p class="token">${verificationLink}</p>
+          <p>Verification Token: <strong class="token">${token}</strong></p>
           <p class="footer">If you did not create an account, please ignore this email.</p>
         </div>
       </body>
