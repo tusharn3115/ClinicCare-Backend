@@ -4,6 +4,8 @@ import Doctor from "../models/Doctor.model.js";
 import User from "../models/User.model.js";
 import jwt from "jsonwebtoken";
 import { asyncHandler } from "../utils/asyncHandler.js";
+import { userVerificationTemplate } from "../utils/EmailTemplate/OtpTemplateTheme.js";
+import { sendEmail } from "../utils/SendEmail.js";
 
 export const requestPasswordResetOtpApi = async (req, res) => {
   const { email } = req.body;
@@ -144,7 +146,7 @@ export const resetPasswordApi = async (req, res) => {
   }
 };
 
-export const LoginApi = async (req, res) => {
+export const LoginApi = asyncHandler(async (req, res) => {
   const { email, password } = req.body;
 
   try {
@@ -197,6 +199,22 @@ export const LoginApi = async (req, res) => {
       });
     }
 
+    // Handle case where the user is a regular user and not verified
+    if (role === "user" && !user.isVerified) {
+      // Generate verification token
+      const verificationToken = user.generateVerificationToken();
+      const verificationLink = `${process.env.FRONTEND_URL}/api/v1/user/verify-user-email?token=${verificationToken}`;
+
+      // Prepare and send verification email
+      const emailContent = userVerificationTemplate(user.name, verificationLink);
+      await sendEmail(user.email, "Verify Your Email - Clinic Care", emailContent);
+
+      return res.status(400).json({
+        success: false,
+        message: "Please check your email for account verification and verify your email.",
+      });
+    }
+
     // Handle OTP for admin
     if (role === "admin") {
       user.generateOtp(); // Generate OTP
@@ -243,7 +261,7 @@ export const LoginApi = async (req, res) => {
         response.isVerified = user.isVerified;
       }
 
-      return res.status(200).json(response); // Send the response
+      return res.status(200).json(response);
     }
   } catch (error) {
     console.error(error);
@@ -253,9 +271,7 @@ export const LoginApi = async (req, res) => {
       error: error.message,
     });
   }
-};
-
-
+});
 
 export const verifyOtpForLoginApi = asyncHandler(async (req, res) => {
   const { email, otp } = req.body;

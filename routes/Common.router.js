@@ -1,5 +1,4 @@
 import { Router } from "express";
-
 import { validationResult } from "express-validator";
 import { forgetPasswordRequestOtp, loginOtpVerifyValidation, loginValidation, OtpVerificationValidation } from "../validators/Common.validator.js";
 import { LoginApi, requestPasswordResetOtpApi, resetPasswordApi, verifyOtpForLoginApi } from "../controllers/Common.controller.js";
