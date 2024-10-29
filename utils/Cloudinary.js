@@ -60,3 +60,32 @@ export const uploadOnCloudinary = async (localFilePath) => {
     return { statusCode: 500, message: "Error uploading file to Cloudinary.", error: error.message };
   }
 };
+
+
+export const uploadImageToCloudinary = async (file) => {
+  if (!file || !file.buffer) {
+      return { statusCode: 400, message: "Invalid file provided." };
+  }
+
+  try {
+      const uploadResponse = await cloudinary.uploader.upload_stream({
+          resource_type: "auto", // Automatically handle resource type (image, video, etc.)
+          folder: "clinicCare",   // Specify the folder in Cloudinary
+      }, (error, result) => {
+          if (error) {
+              console.error("Error uploading file to Cloudinary: ", error);
+              return { statusCode: 500, message: "Error uploading file to Cloudinary.", error: error.message };
+          }
+          return { statusCode: 200, message: "File uploaded successfully.", data: result };
+      });
+
+      // Create a stream and pipe the buffer to Cloudinary
+      const stream = cloudinary.uploader.upload_stream(uploadResponse);
+      stream.end(file.buffer); // This sends the buffer to Cloudinary
+
+      return uploadResponse; // Return the upload response
+  } catch (error) {
+      console.error("Error during Cloudinary upload: ", error);
+      return { statusCode: 500, message: "Error uploading file to Cloudinary.", error: error.message };
+  }
+};

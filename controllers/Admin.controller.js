@@ -6,7 +6,6 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import mongoose from "mongoose";
 import { completedDoctorAccountTemplate, rejectedDoctorAccountTemplate, bannedDoctorAccountTemplate } from "../utils/EmailTemplate/OtpTemplateTheme.js";
 import { sendEmail } from "../utils/SendEmail.js";
-import { parse, isValid } from 'date-fns'; // Import necessary date-fns functions
 
 
 

@@ -1,0 +1,31 @@
+import { Router } from "express";
+import { validationResult } from "express-validator";
+import { userRegisterValidation } from "../validators/User.validator.js";
+import { upload } from "../middlewares/multer.middleware.js";
+import { userRegisterApi } from "../controllers/User.controller.js";
+
+const router = Router();
+
+router.route("/create-account").post(
+  upload.single("profileImage"),
+  userRegisterValidation,
+  (req, res, next) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ success: false, message: errors.array() });
+    }
+
+    if (!req.file) { 
+        return res.status(400).json({
+          success: false,
+          message: "Profile image is required. Please upload a profile image.",
+        });
+      }
+  
+
+    next();
+  },
+  userRegisterApi
+);
+
+export default router;

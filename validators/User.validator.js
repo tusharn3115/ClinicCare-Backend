@@ -1,0 +1,34 @@
+import { body } from "express-validator";
+
+export const userRegisterValidation = [
+  body("name").isLength({ min: 3 }).withMessage("Name must be at least 3 characters long.").trim().escape(),
+
+  body("dob").isDate().withMessage("Date of birth must be a valid date in YYYY-MM-DD format."),
+
+  body("email").isEmail().withMessage("Must be a valid email address.").normalizeEmail(),
+
+  body("mobile").isLength({ min: 10, max: 10 }).withMessage("Mobile number must be exactly 10 digits long.").isNumeric().withMessage("Mobile number must contain only digits."),
+
+  body("bloodGroup").optional().isIn(["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]).withMessage("Invalid blood group. Allowed values are: A+, A-, B+, B-, AB+, AB-, O+, O-"),
+
+  body("address").isLength({ min: 5 }).withMessage("Address must be at least 5 characters long.").trim().escape(),
+
+  body("state").isString().withMessage("State must be a string.").trim().escape(),
+
+  body("city").isString().withMessage("City must be a string.").trim().escape(),
+
+  body("country").isString().withMessage("Country must be a string.").trim().escape(),
+
+  body("password")
+    .isLength({ min: 5 })
+    .withMessage("Password must be at least 5 characters long.")
+    .matches(/[A-Z]/)
+    .withMessage("Password must contain at least one uppercase letter.")
+    .matches(/[a-z]/)
+    .withMessage("Password must contain at least one lowercase letter.")
+    .matches(/[0-9]/)
+    .withMessage("Password must contain at least one number.")
+    .matches(/[\W_]/)
+    .withMessage("Password must contain at least one special character.")
+    .trim(),
+];

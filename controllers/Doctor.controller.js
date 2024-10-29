@@ -2,7 +2,13 @@ import Doctor from "../models/Doctor.model.js";
 import Clinic from "../models/Clinic.model.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { uploadOnCloudinary } from "../utils/Cloudinary.js";
-import cloudinary from "cloudinary";
+import { v2 as cloudinary } from "cloudinary";
+
+cloudinary.config({
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+  api_key: process.env.CLOUDINARY_API_KEY,
+  api_secret: process.env.CLOUDINARY_API_SECRET,
+});
 import Service from "../models/Services.model.js";
 
 const getPublicIdFromUrl = (url) => {
@@ -214,14 +220,6 @@ export const uploadFilesDocumentApi = asyncHandler(async (req, res) => {
     // Initialize updatedData object
     const updatedData = {};
 
-    // Check if any files were uploaded
-    // if (!uploadedFiles || Object.keys(uploadedFiles).length === 0) {
-    //   return res.status(400).json({
-    //     success: false,
-    //     message: "No files uploaded.",
-    //   });
-    // }
-
     // Prepare to delete old images from Cloudinary
     const oldImageUrls = {
       profileUrl: doctor.profileUrl,
@@ -245,7 +243,8 @@ export const uploadFilesDocumentApi = asyncHandler(async (req, res) => {
       const fileUploads = uploadedFiles[field].map(async (file) => {
         try {
           const uploadResponse = await cloudinary.uploader.upload(file.path, {
-            folder: "doctors",
+            resource_type: "auto",
+            folder: "clinicCare",
           });
 
           // Update corresponding field in updatedData
@@ -814,7 +813,7 @@ export const getMyServicesApi = asyncHandler(async (req, res) => {
 
     // Find services with pagination, sorting, and populate clinic data
     const services = await Service.find({ doctorId })
-      .populate('clinicId', 'name address') // Populate clinic name and address
+      .populate("clinicId", "name address") // Populate clinic name and address
       .select("-createdAt -updatedAt -__v") // Exclude fields if necessary
       .sort({ createdAt: -1, updatedAt: -1 })
       .skip(skip) // Skip records based on current page
@@ -896,21 +895,21 @@ export const serviceMySearchApi = asyncHandler(async (req, res) => {
     const doctorId = req.user._id; // Get the authenticated user's doctorId
 
     // Initialize the search criteria
-    const searchCriteria = { doctorId }; 
+    const searchCriteria = { doctorId };
 
     // Fetch services based on the doctorId
     const services = await Service.find(searchCriteria)
       .populate({
-        path: 'clinicId', // Reference to the Clinic model
-        select: 'name', // Select only the name field
+        path: "clinicId", // Reference to the Clinic model
+        select: "name", // Select only the name field
       })
       .exec();
 
     // If there's a search term, filter the services based on the term
     if (search) {
-      const regex = new RegExp(search, 'i'); // Create a case-insensitive regex for search
-      const filteredServices = services.filter(service => {
-        const clinicName = service.clinicId ? service.clinicId.name : '';
+      const regex = new RegExp(search, "i"); // Create a case-insensitive regex for search
+      const filteredServices = services.filter((service) => {
+        const clinicName = service.clinicId ? service.clinicId.name : "";
         return (
           clinicName.match(regex) || // Match by clinic name
           service.treatmentName.match(regex) || // Match by treatment name
@@ -924,7 +923,7 @@ export const serviceMySearchApi = asyncHandler(async (req, res) => {
       if (filteredServices.length === 0) {
         return res.status(200).json({
           success: false,
-          data:[],
+          data: [],
           message: "No services found matching your search criteria.",
         });
       }
@@ -942,7 +941,6 @@ export const serviceMySearchApi = asyncHandler(async (req, res) => {
       message: "Services retrieved successfully.",
       data: services,
     });
-    
   } catch (error) {
     console.error("Error searching for services: ", error);
     return res.status(500).json({
