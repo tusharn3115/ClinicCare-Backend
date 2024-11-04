@@ -40,6 +40,7 @@ export const getMeActiveAdminDetailsApi = async (req, res) => {
 };
 // create admin account api
 export const createAdminAccountApi = async (req, res) => {
+
   const { name, email, mobile, password, permission } = req.body;
 
   try {
@@ -65,7 +66,16 @@ export const createAdminAccountApi = async (req, res) => {
         return handleOtpGenerationAdmin(existingAdmin, res, true);
       }
     }
+    const newAdmin = new Admin({
+      name,
+      email,
+      mobile,
+      password,
+      permission,
+    });
 
+    // Handle OTP generation for the new admin
+    return handleOtpGenerationAdmin(newAdmin, res);
     
   } catch (error) {
     // Catch and return server error
@@ -253,7 +263,12 @@ export const createDoctorApi = async (req, res) => {
         message: "You don't have permission to create a doctor.",
       });
     }
-    const existingEmail = await Promise.all([Admin.findOne({ email }), User.findOne({ email }), Doctor.findOne({ email })]);
+
+    const existingEmail = await Promise.all([
+      Admin.findOne({ email }),
+      User.findOne({ email }),
+      Doctor.findOne({ email }),
+    ]);
 
     if (existingEmail.some((doc) => doc)) {
       return res.status(400).json({
@@ -264,7 +279,10 @@ export const createDoctorApi = async (req, res) => {
 
     // Generate a random password
     const randomNumber = Math.floor(1000 + Math.random() * 9000);
-    const formattedName = name.charAt(0).toUpperCase() + name.slice(1).toLowerCase();
+    const formattedName = name
+      .split(" ")
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+      .join("_");
     const randomPassword = `${formattedName}@${randomNumber}`;
 
     // Create a new doctor instance
@@ -295,6 +313,7 @@ export const createDoctorApi = async (req, res) => {
     });
   }
 };
+
 export const getAllAdminsApi = async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;
@@ -357,6 +376,66 @@ export const getAllAdminsApi = async (req, res) => {
     });
   }
 };
+
+export const getAdminByIdApi = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+
+  // Check if the user has the required permissions
+  const userPermissions = req.user.permission;
+  if (userPermissions !== 'all' && userPermissions !== 'read') {
+    return res.status(403).json({
+      success: false,
+      message: "You do not have permission to access this resource.",
+    });
+  }
+
+  try {
+    // Validate the provided ID
+    if (!id) {
+      return res.status(400).json({
+        success: false,
+        message: "Admin ID is required.",
+      });
+    }
+
+    // Find the admin by ID
+    const admin = await Admin.findById(id).select({
+      password: 0,
+      otp: 0,
+      expiredOtpAt: 0,
+      tokenVersion: 0,
+      activeDeviceExpiresAt: 0,
+      updatedAt: 0,
+      createdAt: 0,
+      isSuperAdmin: 0,
+      isVerified: 0,
+      __v: 0,
+    });
+
+    // If admin not found, return a 404 error
+    if (!admin) {
+      return res.status(404).json({
+        success: false,
+        message: "Admin not found.",
+      });
+    }
+
+    // Return the found admin
+    return res.status(200).json({
+      success: true,
+      message: "Admin retrieved successfully.",
+      data: admin,
+    });
+  } catch (error) {
+    console.error("Error fetching admin: ", error);
+    return res.status(500).json({
+      success: false,
+      message: "Error fetching admin.",
+      error: error.message,
+    });
+  }
+});
+
 
 
 export const adminSearchApi = asyncHandler(async (req, res) => {

@@ -91,14 +91,7 @@ adminSchema.methods.verifyOtp = function (otp) {
   return otp === this.otp && now < this.expiredOtpAt;
 };
 
-// Middleware to check and reset activeDevice
-adminSchema.methods.checkActiveDevice = function () {
-  const now = new Date();
-  if (this.activeDeviceExpiresAt && now > this.activeDeviceExpiresAt) {
-    this.activeDevice = 0; // Set activeDevice to 0 if the expiry time has passed
-    this.activeDeviceExpiresAt = null; // Reset the expiration date
-  }
-};
+
 
 // Export the Admin model
 const Admin = mongoose.model("Admin", adminSchema);

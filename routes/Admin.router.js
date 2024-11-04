@@ -8,6 +8,7 @@ import {
   createAdminAccountPermissionApi,
   createDoctorApi,
   deleteAdminApi,
+  getAdminByIdApi,
   getAllAdminsApi,
   getAllSubmittedDocumentsApi,
   getDoctorByIdAdminApi,
@@ -29,6 +30,9 @@ import {
 } from "../validators/Admin.validator.js";
 
 const router = Router();
+
+
+
 router.route("/get-me-admin").get(AdminVerifyMiddleware, getMeActiveAdminDetailsApi);
 router.route("/create-account").post(
   adminRegisterValidation,
@@ -40,6 +44,15 @@ router.route("/create-account").post(
     next();
   },
   createAdminAccountApi
+);
+
+router.route("/get-all-admin").get(
+  AdminVerifyMiddleware,
+  getAllAdminsApi
+);
+router.route("/get-all-admin/:id").get(
+  AdminVerifyMiddleware,
+  getAdminByIdApi
 );
 router.route("/get-all-admin").get(
   AdminVerifyMiddleware,

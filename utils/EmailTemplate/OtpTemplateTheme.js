@@ -399,6 +399,10 @@ export const doctorAccountCreateTemplate = (name, email, password) => {
                 font-weight: bold;
                 margin: 20px 0;
               }
+              .password {
+                color: #d9534f; /* Different color for the password */
+                font-weight: bold;
+              }
               .footer {
                 margin-top: 20px;
                 font-size: 14px;
@@ -420,7 +424,7 @@ export const doctorAccountCreateTemplate = (name, email, password) => {
               <p>Your account has been successfully created on clinicCare. Below are your login credentials:</p>
               <div class="credentials">
                 <p>Email: ${email}</p>
-                <p>Password: ${password}</p>
+                <p>Password: <span class="password">${password}</span></p>
               </div>
               <p>Please change your password after logging in to keep your account secure.</p>
               <p>If you have any questions, feel free to reach out to our support team.</p>
@@ -430,6 +434,7 @@ export const doctorAccountCreateTemplate = (name, email, password) => {
         </html>
       `;
 };
+
 
 
 
