@@ -948,3 +948,96 @@ export const serviceMySearchApi = asyncHandler(async (req, res) => {
     });
   }
 });
+export const getServiceByIdApi = asyncHandler(async (req, res) => {
+  try {
+    const { id } = req.params; // Expecting service ID in params
+    const doctorId = req.user._id; // Get the authenticated user's doctorId
+
+    // Find the specific service by its ID and the doctorId
+    const service = await Service.findOne({ _id: id, doctorId })
+      .populate({
+        path: "clinicId", // Reference to the Clinic model
+        select: "name", // Select only the name field
+      })
+      .exec();
+
+    // If no service is found, return an appropriate message
+    if (!service) {
+      return res.status(404).json({
+        success: false,
+        message: "Service not found.",
+      });
+    }
+
+    // If the service is found, return it in the response
+    return res.status(200).json({
+      success: true,
+      message: "Service retrieved successfully.",
+      data: service,
+    });
+  } catch (error) {
+    console.error("Error fetching service by ID: ", error);
+    return res.status(500).json({
+      success: false,
+      message: "Error fetching service by ID.",
+      error: error.message,
+    });
+  }
+});
+export const updateDoctorServiceApi = async (req, res) => {
+  try {
+    const { id } = req.params; // Get the service ID from the URL
+    const { treatmentName, specialty, fees, duration, clinicId, description } = req.body;
+
+    // Check if another service with the same treatment name, specialty, doctorId, and clinicId exists
+    const existingService = await Service.findOne({
+      _id: { $ne: id }, // Exclude the current service being updated
+      treatmentName,
+      specialty,
+      doctorId: req.user._id,
+      clinicId,
+    });
+
+    if (existingService) {
+      return res.status(400).json({
+        success: false,
+        message: "A service with the same treatment name and specialty already exists for this doctor and clinic.",
+      });
+    }
+
+    // Find the service by ID and update it with the new details
+    const updatedService = await Service.findByIdAndUpdate(
+      id,
+      {
+        treatmentName,
+        specialty,
+        fees,
+        duration,
+        clinicId,
+        description,
+      },
+      { new: true } // Return the updated document
+    );
+
+    // If the service is not found, return an error
+    if (!updatedService) {
+      return res.status(404).json({
+        success: false,
+        message: "Service not found.",
+      });
+    }
+
+    // Send a success response with the updated service data
+    res.status(200).json({
+      success: true,
+      message: "Service updated successfully.",
+    });
+  } catch (error) {
+    console.error("Error updating service:", error);
+    res.status(500).json({
+      success: false,
+      message: "Internal server error.",
+      error: error.message,
+    });
+  }
+};

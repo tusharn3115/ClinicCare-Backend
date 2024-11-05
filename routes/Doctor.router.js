@@ -11,7 +11,9 @@ import {
   getMyClinicsApi,
   getMyselfDoctor,
   getMyServicesApi,
+  getServiceByIdApi,
   serviceMySearchApi,
+  updateDoctorServiceApi,
   uploadClinicPhotosApi,
   uploadDoctorPersonalDetailsApi,
   uploadDoctorQualificationDetailsApi,
@@ -101,16 +103,17 @@ router.route("/clinic/upload-clinic-photos/:clinicId").patch(
   ]),
   uploadClinicPhotosApi
 );
+
 // delete clinic photo
 router.route("/clinic/delete-clinic-photo/:clinicId").patch(DoctorVerifyMiddleware, deleteClinicPhotoApi);
-router.route("/clinic/get-my-clinic").get(DoctorVerifyMiddleware,getMyClinicsApi)
-router.route("/clinic/get-my-clinic/:search").get(DoctorVerifyMiddleware,clinicMySearchApi)
-router.route("/clinic/get-my-clinic/:id").get(DoctorVerifyMiddleware,getMyClinicByIdApi)
-
+router.route("/clinic/get-my-clinic").get(DoctorVerifyMiddleware, getMyClinicsApi);
+router.route("/clinic/get-my-clinic/:search").get(DoctorVerifyMiddleware, clinicMySearchApi);
+router.route("/clinic/get-my-clinic/:id").get(DoctorVerifyMiddleware, getMyClinicByIdApi);
 
 // services
-router.route("/service/get-my-service").get(DoctorVerifyMiddleware,getMyServicesApi)
-router.route("/service/get-my-service/:search").get(DoctorVerifyMiddleware,serviceMySearchApi)
+router.route("/service/get-my-service").get(DoctorVerifyMiddleware, getMyServicesApi);
+router.route("/service/get-my-service/:search").get(DoctorVerifyMiddleware, serviceMySearchApi);
+router.route("/service/get-service/:id").get(DoctorVerifyMiddleware, getServiceByIdApi);
 router.route("/service/add-service").post(
   DoctorVerifyMiddleware,
   serviceValidator,
@@ -122,6 +125,18 @@ router.route("/service/add-service").post(
     next();
   },
   addDoctorServiceApi
+);
+router.route("/service/update-service/:id").post(
+  DoctorVerifyMiddleware,
+  serviceValidator,
+  (req, res, next) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ success: false, message: errors.array() });
+    }
+    next();
+  },
+  updateDoctorServiceApi
 );
 
 export default router;
