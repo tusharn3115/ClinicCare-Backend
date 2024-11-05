@@ -10,10 +10,13 @@ import {
   deleteAdminApi,
   getAdminByIdApi,
   getAllAdminsApi,
+  getAllDoctorApi,
   getAllSubmittedDocumentsApi,
   getDoctorByIdAdminApi,
   getMeActiveAdminDetailsApi,
   resendOtpAdminCreateApi,
+  
+  searchAllDoctorsApi,
   
   searchDoctorsSubmittedApi,
   
@@ -123,6 +126,8 @@ router.route("/create-doctor").post(
 
 router.route("/doctors/submitted").get(AdminVerifyMiddleware, getAllSubmittedDocumentsApi);
 router.route("/doctors/search/:search").get(AdminVerifyMiddleware,searchDoctorsSubmittedApi );
+router.route("/doctors/get-all-doctor").get(AdminVerifyMiddleware,getAllDoctorApi );
+router.route("/doctors/get-all-doctor/:search").get(AdminVerifyMiddleware,searchAllDoctorsApi );
 
 router.route("/doctors/submitted/:id").get(AdminVerifyMiddleware, getDoctorByIdAdminApi);
 // update status of application

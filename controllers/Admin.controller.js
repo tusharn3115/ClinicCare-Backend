@@ -693,6 +693,82 @@ export const getAllSubmittedDocumentsApi = asyncHandler(async (req, res) => {
 });
 
 
+export const getAllDoctorApi = asyncHandler(async (req, res) => {
+  try {
+    // Get page and limit from query params, default to page 1 and 10 records per page
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+
+    const skip = (page - 1) * limit;
+
+    const totalDoctors = await Doctor.countDocuments();
+
+    // Calculate total pages
+    const totalPages = Math.ceil(totalDoctors / limit);
+
+    // Ensure the current page is within the valid range
+    if (page > totalPages && totalPages > 0) {
+      return res.status(400).json({
+        success: false,
+        message: `Page ${page} does not exist. The last page is ${totalPages}.`,
+      });
+    }
+
+    // Find all doctors with pagination and sorting
+    const allDoctors = await Doctor.find()
+      .sort({ createdAt: -1, updatedAt: -1 })
+      .select({
+        password: 0,
+        lastActiveAt: 0,
+        status: 0,
+        newAccountState: 0,
+        adminMessage: 0,
+        applicationStatus: 0,
+        createdAt: 0,
+        degreeUrl: 0,
+        experience: 0,
+        expiredOtpAt: 0,
+        highlights: 0,
+        hobbies: 0,
+        isVerified: 0,
+        licenseNumber: 0,
+        licenseUrl: 0,
+        otp: 0,
+        signatureUrl: 0,
+        tokenVersion: 0,
+        updatedAt: 0,
+        __v: 0,
+      })
+      .skip(skip) // Skip records based on current page
+      .limit(limit) // Limit the number of records per page
+      .exec();
+
+    console.log(allDoctors);
+
+    return res.status(200).json({
+      success: true,
+      message: "All doctors retrieved successfully.",
+      data: allDoctors,
+      pagination: {
+        currentPage: page,
+        totalPages: totalPages,
+        totalRecords: totalDoctors,
+        limit: limit,
+        hasPrevPage: page > 1,
+        hasNextPage: page < totalPages,
+      },
+    });
+  } catch (error) {
+    console.error("Error fetching doctors: ", error);
+    return res.status(500).json({
+      success: false,
+      message: "Error fetching doctors.",
+      error: error.message,
+    });
+  }
+});
+
+
 
 
 // only single data fetch
@@ -879,6 +955,64 @@ export const searchDoctorsSubmittedApi = asyncHandler(async (req, res) => {
     const searchCriteria = {
       applicationStatus: "submitted",
     };
+
+    if (search) {
+      searchCriteria.$or = [
+        { email: { $regex: search, $options: "i" } },
+        { mobile: { $regex: search, $options: "i" } },
+        { name: { $regex: search, $options: "i" } },
+        { gender: { $regex: search, $options: "i" } },
+        { specialization: { $regex: search, $options: "i" } },
+        { licenseNumber: { $regex: search, $options: "i" } },
+      ];
+    }
+
+    const doctors = await Doctor.find(searchCriteria)
+      .select({
+        password: 0,
+        lastActiveAt: 0,
+        status: 0,
+        newAccountState: 0,
+        adminMessage: 0,
+        applicationStatus: 0,
+        createdAt: 0,
+        degreeUrl: 0,
+        experience: 0,
+        expiredOtpAt: 0,
+        highlights: 0,
+        hobbies: 0,
+        isVerified: 0,
+        licenseNumber: 0,
+        licenseUrl: 0,
+        otp: 0,
+        signatureUrl: 0,
+        tokenVersion: 0,
+        updatedAt: 0,
+        __v: 0,
+      })
+      .exec();
+
+    return res.status(200).json({
+      success: true,
+      message: "Doctors retrieved successfully.",
+      data: doctors,
+    });
+  } catch (error) {
+    console.error("Error searching for doctors: ", error);
+    return res.status(500).json({
+      success: false,
+      message: "Error searching for doctors.",
+      error: error.message,
+    });
+  }
+});
+
+export const searchAllDoctorsApi = asyncHandler(async (req, res) => {
+  try {
+    const { search } = req.params;
+
+    // Initialize search criteria without application status filter
+    const searchCriteria = {};
 
     if (search) {
       searchCriteria.$or = [
