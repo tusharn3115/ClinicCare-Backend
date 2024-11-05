@@ -287,9 +287,7 @@ export const uploadFilesDocumentApi = asyncHandler(async (req, res) => {
 export const getMyselfDoctor = asyncHandler(async (req, res) => {
   let id = req.user._id;
   try {
-    const doctorData = await Doctor.findById(id).select(
-      "-password -lastActiveAt -status -newAccountState -tokenVersion -createdAt -updatedAt -expiredOtpAt -otp -__v -adminMessage  -isVerified"
-    );
+    const doctorData = await Doctor.findById(id).select("-password -lastActiveAt -status -newAccountState -tokenVersion -createdAt -updatedAt -expiredOtpAt -otp -__v -adminMessage  -isVerified");
 
     return res.status(200).json({ status: true, message: "data fetch successfully", data: doctorData });
   } catch (error) {
