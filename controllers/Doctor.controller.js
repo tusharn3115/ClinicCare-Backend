@@ -11,7 +11,6 @@ cloudinary.config({
 });
 import Service from "../models/Services.model.js";
 import Appointment from "../models/Appointment.model.js";
-import { deleteImages } from "../handlers/Common.handler.js";
 
 const getPublicIdFromUrl = (url) => {
   const urlParts = url.split("/");
@@ -797,7 +796,6 @@ export const clinicMySearchApi = asyncHandler(async (req, res) => {
   }
 });
 
-
 // delete clinic
 export const deleteClinicApi = asyncHandler(async (req, res) => {
   const { clinicId } = req.params;
@@ -829,10 +827,7 @@ export const deleteClinicApi = asyncHandler(async (req, res) => {
     }
 
     // Check for associations in Appointment and Service models
-    const [appointmentCount, serviceCount] = await Promise.all([
-      Appointment.countDocuments({ clinicId }),
-      Service.countDocuments({ clinicId })
-    ]);
+    const [appointmentCount, serviceCount] = await Promise.all([Appointment.countDocuments({ clinicId }), Service.countDocuments({ clinicId })]);
 
     if (appointmentCount > 0 || serviceCount > 0) {
       return res.status(400).json({
@@ -841,16 +836,22 @@ export const deleteClinicApi = asyncHandler(async (req, res) => {
       });
     }
 
-    // Helper function to delete images on Cloudinary
- 
+    const deleteImages = async (photos) => {
+      for (const photoUrl of photos) {
+        const publicId = getPublicIdFromUrl(photoUrl);
+        try {
+          const deleteResponse = await cloudinary.uploader.destroy(publicId, { resource_type: "image" });
+          console.log("Delete response:", deleteResponse);
+        } catch (error) {
+          console.error("Error during deletion:", error);
+        }
+      }
+    };
 
-    // Step 1: Delete all clinic photos
     await deleteImages(clinic.clinicPhotos);
 
-    // Step 2: Delete all work photos
     await deleteImages(clinic.workPhotos);
 
-    // Step 3: Delete the clinic record
     await Clinic.findByIdAndDelete(clinicId);
 
     return res.status(200).json({
@@ -866,8 +867,6 @@ export const deleteClinicApi = asyncHandler(async (req, res) => {
     });
   }
 });
-
-
 
 // service
 export const getMyServicesApi = asyncHandler(async (req, res) => {
