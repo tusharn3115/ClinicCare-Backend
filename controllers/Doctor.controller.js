@@ -730,12 +730,20 @@ export const getMyClinicByIdApi = asyncHandler(async (req, res) => {
     const { id } = req.params;
     const doctorId = req.user._id;
 
-    const clinic = await Clinic.findById({ _id: id, doctorId });
+    const clinic = await Clinic.findById(id);
 
     if (!clinic) {
       return res.status(404).json({
         success: false,
         message: "Clinic not found.",
+      });
+    }
+
+    // Check if the logged-in doctor owns this clinic
+    if (clinic.doctorId.toString() !== doctorId.toString()) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not the owner of this clinic data.",
       });
     }
 
@@ -950,18 +958,16 @@ export const serviceMySearchApi = asyncHandler(async (req, res) => {
 });
 export const getServiceByIdApi = asyncHandler(async (req, res) => {
   try {
-    const { id } = req.params; // Expecting service ID in params
-    const doctorId = req.user._id; // Get the authenticated user's doctorId
+    const { id } = req.params;
+    const doctorId = req.user._id;
 
-    // Find the specific service by its ID and the doctorId
-    const service = await Service.findOne({ _id: id, doctorId })
+    const service = await Service.findById(id)
       .populate({
-        path: "clinicId", // Reference to the Clinic model
-        select: "name", // Select only the name field
+        path: "clinicId",
+        select: "name",
       })
       .exec();
 
-    // If no service is found, return an appropriate message
     if (!service) {
       return res.status(404).json({
         success: false,
@@ -969,7 +975,13 @@ export const getServiceByIdApi = asyncHandler(async (req, res) => {
       });
     }
 
-    // If the service is found, return it in the response
+    if (service.doctorId.toString() !== doctorId.toString()) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not the owner of this data.",
+      });
+    }
+
     return res.status(200).json({
       success: true,
       message: "Service retrieved successfully.",
@@ -984,17 +996,34 @@ export const getServiceByIdApi = asyncHandler(async (req, res) => {
     });
   }
 });
+
 export const updateDoctorServiceApi = async (req, res) => {
   try {
-    const { id } = req.params; // Get the service ID from the URL
+    const { id } = req.params;
     const { treatmentName, specialty, fees, duration, clinicId, description } = req.body;
+    const doctorId = req.user._id;
 
-    // Check if another service with the same treatment name, specialty, doctorId, and clinicId exists
+    const service = await Service.findById(id);
+
+    if (!service) {
+      return res.status(404).json({
+        success: false,
+        message: "Service not found.",
+      });
+    }
+
+    if (service.doctorId.toString() !== doctorId.toString()) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not the owner of this data.",
+      });
+    }
+
     const existingService = await Service.findOne({
-      _id: { $ne: id }, // Exclude the current service being updated
+      _id: { $ne: id },
       treatmentName,
       specialty,
-      doctorId: req.user._id,
+      doctorId,
       clinicId,
     });
 
@@ -1005,7 +1034,6 @@ export const updateDoctorServiceApi = async (req, res) => {
       });
     }
 
-    // Find the service by ID and update it with the new details
     const updatedService = await Service.findByIdAndUpdate(
       id,
       {
@@ -1016,25 +1044,59 @@ export const updateDoctorServiceApi = async (req, res) => {
         clinicId,
         description,
       },
-      { new: true } // Return the updated document
+      { new: true }
     );
 
+    res.status(200).json({
+      success: true,
+      message: "Service updated successfully.",
+      data: updatedService,
+    });
+  } catch (error) {
+    console.error("Error updating service:", error);
+    res.status(500).json({
+      success: false,
+      message: "Internal server error.",
+      error: error.message,
+    });
+  }
+};
+
+export const deleteMyDoctorServiceApi = async (req, res) => {
+  try {
+    const { id } = req.params; // Get the service ID from the URL
+    const doctorId = req.user._id; // Get the authenticated user's doctorId
+
+    // Find the service by ID
+    const service = await Service.findById(id);
+
     // If the service is not found, return an error
-    if (!updatedService) {
+    if (!service) {
       return res.status(404).json({
         success: false,
         message: "Service not found.",
       });
     }
 
-    // Send a success response with the updated service data
-    res.status(200).json({
+    // Check if the current user is the owner of the service
+    if (service.doctorId.toString() !== doctorId.toString()) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not the owner of this data.",
+      });
+    }
+
+    // Delete the service
+    await Service.findByIdAndDelete(id);
+
+    // Send a success response
+    return res.status(200).json({
       success: true,
-      message: "Service updated successfully.",
+      message: "Service deleted successfully.",
     });
   } catch (error) {
-    console.error("Error updating service:", error);
-    res.status(500).json({
+    console.error("Error deleting service:", error);
+    return res.status(500).json({
       success: false,
       message: "Internal server error.",
       error: error.message,
