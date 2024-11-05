@@ -10,6 +10,8 @@ cloudinary.config({
   api_secret: process.env.CLOUDINARY_API_SECRET,
 });
 import Service from "../models/Services.model.js";
+import Appointment from "../models/Appointment.model.js";
+import { deleteImages } from "../handlers/Common.handler.js";
 
 const getPublicIdFromUrl = (url) => {
   const urlParts = url.split("/");
@@ -794,6 +796,78 @@ export const clinicMySearchApi = asyncHandler(async (req, res) => {
     });
   }
 });
+
+
+// delete clinic
+export const deleteClinicApi = asyncHandler(async (req, res) => {
+  const { clinicId } = req.params;
+  const doctorId = req.user._id;
+  const isVerified = req.user.isVerified;
+
+  if (!isVerified) {
+    return res.status(400).json({
+      success: false,
+      message: "You have to verify first to delete a clinic.",
+    });
+  }
+
+  try {
+    const clinic = await Clinic.findById(clinicId);
+    if (!clinic) {
+      return res.status(404).json({
+        success: false,
+        message: "Clinic not found.",
+      });
+    }
+
+    // Check if the doctor ID matches
+    if (!clinic.doctorId.equals(doctorId)) {
+      return res.status(403).json({
+        success: false,
+        message: "You do not have permission to delete this clinic.",
+      });
+    }
+
+    // Check for associations in Appointment and Service models
+    const [appointmentCount, serviceCount] = await Promise.all([
+      Appointment.countDocuments({ clinicId }),
+      Service.countDocuments({ clinicId })
+    ]);
+
+    if (appointmentCount > 0 || serviceCount > 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Cannot delete clinic with associated appointments or services.",
+      });
+    }
+
+    // Helper function to delete images on Cloudinary
+ 
+
+    // Step 1: Delete all clinic photos
+    await deleteImages(clinic.clinicPhotos);
+
+    // Step 2: Delete all work photos
+    await deleteImages(clinic.workPhotos);
+
+    // Step 3: Delete the clinic record
+    await Clinic.findByIdAndDelete(clinicId);
+
+    return res.status(200).json({
+      success: true,
+      message: "Clinic deleted successfully.",
+    });
+  } catch (error) {
+    console.error("Error deleting clinic: ", error);
+    return res.status(500).json({
+      success: false,
+      message: "Error in deleting clinic.",
+      error: error.message,
+    });
+  }
+});
+
+
 
 // service
 export const getMyServicesApi = asyncHandler(async (req, res) => {

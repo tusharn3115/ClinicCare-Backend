@@ -6,6 +6,7 @@ import {
   addClinicWorkingDaysDetailsApi,
   addDoctorServiceApi,
   clinicMySearchApi,
+  deleteClinicApi,
   deleteClinicPhotoApi,
   deleteMyDoctorServiceApi,
   getMyClinicByIdApi,
@@ -110,6 +111,7 @@ router.route("/clinic/delete-clinic-photo/:clinicId").patch(DoctorVerifyMiddlewa
 router.route("/clinic/get-my-clinic").get(DoctorVerifyMiddleware, getMyClinicsApi);
 router.route("/clinic/get-my-clinic/:search").get(DoctorVerifyMiddleware, clinicMySearchApi);
 router.route("/clinic/get-single-clinic/:id").get(DoctorVerifyMiddleware, getMyClinicByIdApi);
+router.route("/clinic/delete-my-clinic/:clinicId").delete(DoctorVerifyMiddleware, deleteClinicApi);
 
 // services
 router.route("/service/get-my-service").get(DoctorVerifyMiddleware, getMyServicesApi);
