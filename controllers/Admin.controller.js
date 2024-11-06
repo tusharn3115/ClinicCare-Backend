@@ -723,7 +723,7 @@ export const getAllDoctorApi = asyncHandler(async (req, res) => {
         status: 0,
         newAccountState: 0,
         adminMessage: 0,
-        applicationStatus: 0,
+       
         createdAt: 0,
         degreeUrl: 0,
         experience: 0,
@@ -1011,7 +1011,7 @@ export const searchAllDoctorsApi = asyncHandler(async (req, res) => {
   try {
     const { search } = req.params;
 
-    // Initialize search criteria without application status filter
+    // Initialize search criteria
     const searchCriteria = {};
 
     if (search) {
@@ -1023,6 +1023,9 @@ export const searchAllDoctorsApi = asyncHandler(async (req, res) => {
         { specialization: { $regex: search, $options: "i" } },
         { licenseNumber: { $regex: search, $options: "i" } },
       ];
+
+      // If search matches an application status, add it to the criteria
+      searchCriteria.$or.push({ applicationStatus: search });
     }
 
     const doctors = await Doctor.find(searchCriteria)
@@ -1032,7 +1035,6 @@ export const searchAllDoctorsApi = asyncHandler(async (req, res) => {
         status: 0,
         newAccountState: 0,
         adminMessage: 0,
-        applicationStatus: 0,
         createdAt: 0,
         degreeUrl: 0,
         experience: 0,
