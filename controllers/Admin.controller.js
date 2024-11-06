@@ -142,26 +142,34 @@ export const updateAdminAccountApi = async (req, res) => {
     }
 
     // Prevent an admin with 'update' permission from downgrading an 'all' permission admin
-    if (admin.permission === "all" && permission && permission !== "all") {
+    if (currentAdmin.permission === "update" && admin.permission === "all" && permission) {
       return res.status(400).json({
         success: false,
-        message: "Admins with 'all' permission cannot be downgraded.",
+        message: "Admins with 'update' permission cannot downgrade an 'all' permission admin.",
       });
     }
 
-    // Admin with 'all' permission can update any other admin
+    // Admin with 'all' permission can update any other admin, and can downgrade 'all' permission to another role based on creation date
     if (currentAdmin.permission === "all") {
-      // If both admins have 'all' permission, check the creation date for priority
       if (admin.permission === "all") {
+        // Allow downgrading 'all' permission to any other role based on creation time
         if (admin.createdAt < currentAdmin.createdAt) {
           return res.status(403).json({
             success: false,
-            message: "You cannot update 'all' permission admins who were created earlier than you.",
+            message: "You cannot downgrade an 'all' permission admin who was created earlier than you.",
+          });
+        }
+      } else {
+        // Allow downgrading an admin's permission to 'all' based on creation time
+        if (permission === "all" && admin.createdAt < currentAdmin.createdAt) {
+          return res.status(403).json({
+            success: false,
+            message: "You cannot assign 'all' permission to an admin created earlier than you.",
           });
         }
       }
     } else {
-      // If both admins have "update" permission, check the creation date
+      // If both admins have 'update' permission, check the creation date
       if (currentAdmin.permission === "update" && admin.permission === "update") {
         // Admins with 'update' permission can only update admins who were created later
         if (admin.createdAt < currentAdmin.createdAt) {
@@ -173,7 +181,7 @@ export const updateAdminAccountApi = async (req, res) => {
       }
 
       // Ensure only valid permissions are set (read, create, delete, update)
-      if (permission && !['read', 'create', 'delete', 'update'].includes(permission)) {
+      if (permission && !["read", "create", "delete", "update"].includes(permission)) {
         return res.status(400).json({
           success: false,
           message: "Admins with 'update' permission can only assign 'read', 'create', 'delete', or 'update' permissions.",
@@ -232,9 +240,6 @@ export const updateAdminAccountApi = async (req, res) => {
     });
   }
 };
-
-
-
 
 export const createAdminAccountPermissionApi = async (req, res) => {
   const { name, email, mobile, password, permission } = req.body;
