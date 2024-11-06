@@ -157,11 +157,11 @@ export const updateAdminAccountApi = async (req, res) => {
         });
       }
 
-      // Ensure only valid permissions are set (read, create, delete)
-      if (permission && currentAdmin.permission === "update" && !['read', 'create', 'delete'].includes(permission)) {
+      // Ensure only valid permissions are set (read, create, delete, update)
+      if (permission && currentAdmin.permission === "update" && !['read', 'create', 'delete', 'update'].includes(permission)) {
         return res.status(400).json({
           success: false,
-          message: "Admins with 'update' permission can only assign 'read', 'create', or 'delete' permissions.",
+          message: "Admins with 'update' permission can only assign 'read', 'create', 'delete', or 'update' permissions.",
         });
       }
     }
