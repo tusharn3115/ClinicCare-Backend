@@ -125,7 +125,12 @@ export const updateAdminAccountApi = async (req, res) => {
         message: "Admin not found.",
       });
     }
-
+    if (currentAdmin.permission === "update" && permission === "all") {
+      return res.status(400).json({
+        success: false,
+        message: "Admins with 'update' permission cannot assign 'all' permission.",
+      });W
+    }
     // Admin with 'all' permission can update any other admin
     if (currentAdmin.permission === "all") {
       // If both admins have 'all' permission, check the creation date for priority
