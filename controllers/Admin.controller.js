@@ -99,7 +99,6 @@ export const updateAdminAccountApi = async (req, res) => {
   const { name, email, mobile, password, permission } = req.body;
   const adminRoles = req.user.permission;
 
-  // Check if the user has permission to update admin details or password
   if (!adminRoles.includes("all") && !adminRoles.includes("update")) {
     return res.status(403).json({
       success: false,
@@ -125,12 +124,31 @@ export const updateAdminAccountApi = async (req, res) => {
         message: "Admin not found.",
       });
     }
+
+    // Prevent changing own permission
+    if (currentAdmin._id.toString() === admin._id.toString() && permission) {
+      return res.status(400).json({
+        success: false,
+        message: "You cannot change your own permission.",
+      });
+    }
+
+    // Prevent an admin with 'update' permission from changing another admin's permission to 'all'
     if (currentAdmin.permission === "update" && permission === "all") {
       return res.status(400).json({
         success: false,
         message: "Admins with 'update' permission cannot assign 'all' permission.",
-      });W
+      });
     }
+
+    // Prevent an admin with 'update' permission from downgrading an 'all' permission admin
+    if (admin.permission === "all" && permission && permission !== "all") {
+      return res.status(400).json({
+        success: false,
+        message: "Admins with 'all' permission cannot be downgraded.",
+      });
+    }
+
     // Admin with 'all' permission can update any other admin
     if (currentAdmin.permission === "all") {
       // If both admins have 'all' permission, check the creation date for priority
@@ -154,16 +172,8 @@ export const updateAdminAccountApi = async (req, res) => {
         }
       }
 
-      // Prevent 'update' admins from changing permission to 'all'
-      if (permission && currentAdmin.permission === "update" && permission === "all") {
-        return res.status(400).json({
-          success: false,
-          message: "Admins with 'update' permission cannot change permissions to 'all'.",
-        });
-      }
-
       // Ensure only valid permissions are set (read, create, delete, update)
-      if (permission && currentAdmin.permission === "update" && !['read', 'create', 'delete', 'update'].includes(permission)) {
+      if (permission && !['read', 'create', 'delete', 'update'].includes(permission)) {
         return res.status(400).json({
           success: false,
           message: "Admins with 'update' permission can only assign 'read', 'create', 'delete', or 'update' permissions.",
@@ -171,11 +181,28 @@ export const updateAdminAccountApi = async (req, res) => {
       }
     }
 
+    // Check if the email or mobile already exists (excluding the current admin)
+    const existingEmailAdmin = await Admin.findOne({ email: email, _id: { $ne: id } });
+    if (existingEmailAdmin) {
+      return res.status(400).json({
+        success: false,
+        message: "Email is already in use by another admin.",
+      });
+    }
+
+    const existingMobileAdmin = await Admin.findOne({ mobile: mobile, _id: { $ne: id } });
+    if (existingMobileAdmin) {
+      return res.status(400).json({
+        success: false,
+        message: "Mobile number is already in use by another admin.",
+      });
+    }
+
     // Update fields if provided
     if (name) admin.name = name;
     if (email) admin.email = email;
     if (mobile) admin.mobile = mobile;
-    if (permission) admin.permission = permission;
+    if (permission && currentAdmin._id.toString() !== admin._id.toString()) admin.permission = permission;
 
     // Password handling: validate and update if password is provided
     if (password) {
@@ -205,6 +232,7 @@ export const updateAdminAccountApi = async (req, res) => {
     });
   }
 };
+
 
 
 
