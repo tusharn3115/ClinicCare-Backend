@@ -19,11 +19,7 @@ export const userRegisterValidation = [
 
   body("country").isString().withMessage("Country must be a string.").trim().escape(),
 
-  body("pincode")
-    .isLength({ min: 6, max: 6 })
-    .withMessage("Pincode must be exactly 6 digits long.")
-    .isNumeric()
-    .withMessage("Pincode must contain only digits."),
+  body("pincode").isLength({ min: 6, max: 6 }).withMessage("Pincode must be exactly 6 digits long.").isNumeric().withMessage("Pincode must contain only digits."),
 
   body("password")
     .isLength({ min: 5 })
