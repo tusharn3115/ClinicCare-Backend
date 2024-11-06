@@ -16,11 +16,13 @@ import adminRouter from "./routes/Admin.router.js";
 import commonRouter from "./routes/Common.router.js";
 import doctorRouter from "./routes/Doctor.router.js";
 import userRouter from "./routes/User.router.js";
+import platformRouter from "./routes/PlatformFee.router.js";
 
 // Routes declaration
 app.use("/api/v1/admin", adminRouter);
 app.use("/api/v1", commonRouter);
 app.use("/api/v1/doctor", doctorRouter);
 app.use("/api/v1/user", userRouter);
+app.use("/api/v1/platformfee", platformRouter);
 
 export { app };

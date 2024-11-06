@@ -2,79 +2,28 @@ import mongoose from "mongoose";
 
 const { Schema } = mongoose;
 
-const AppointmentSchema = new Schema(
+const PlatformFeeSchema = new Schema(
   {
-    name: {
-      type: String,
-      trim: true,
-    },
-    address: {
-      type: String,
-    },
-    contactNumber: {
-      type: String,
-    },
-    lat: {
+    fees: {
       type: Number,
+      required: true,
+      min: 0,
     },
-    long: {
-      type: Number,
-    },
-    state: {
-      type: String,
-    },
-    city: {
-      type: String,
-    },
-    country: {
-      type: String,
-    },
-    fullAddress: {
-      type: Object,
-    },
-    day: [
-      {
-        name: {
-          type: String,
-        },
-        openingTime: {
-          type: String,
-          validate: {
-            validator: function (value) {
-              return this.status === "closed" || value;
-            },
-            message: "Opening time is required when the status is not closed.",
-          },
-        },
-        closingTime: {
-          type: String,
-          validate: {
-            validator: function (value) {
-              return this.status === "closed" || value;
-            },
-            message: "Closing time is required when the status is not closed.",
-          },
-        },
-        status: {
-          type: String,
-          enum: ["open", "closed"],
-        },
-      },
-    ],
-    clinicPhotos: {
-      type: [String],
-    },
-    workPhotos: {
-      type: [String],
-    },
-    doctorId: {
+
+    createdAdminId: {
       type: Schema.Types.ObjectId,
-      ref: "Doctor",
+      ref: "Admin",
+      required: true,
+    },
+    updatedAdminId: {
+      type: Schema.Types.ObjectId,
+      ref: "Admin",
+      required: true,
     },
   },
   { timestamps: true }
 );
 
-const Appointment = mongoose.model("Appointment", AppointmentSchema);
+const PlatformFee = mongoose.model("PlatformFee", PlatformFeeSchema);
 
-export default Appointment;
+export default PlatformFee;
