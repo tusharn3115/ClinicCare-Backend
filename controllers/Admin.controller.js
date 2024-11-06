@@ -99,7 +99,6 @@ export const updateAdminAccountApi = async (req, res) => {
   const { name, email, mobile, password, permission } = req.body;
   const adminRoles = req.user.permission;
 
-  // Check if the user has permission to update admin details or password
   if (!adminRoles.includes("all") && !adminRoles.includes("update")) {
     return res.status(403).json({
       success: false,
@@ -116,7 +115,6 @@ export const updateAdminAccountApi = async (req, res) => {
       });
     }
 
-    // Find the admin to be updated by _id
     const admin = await Admin.findById(id);
     if (!admin) {
       return res.status(404).json({
@@ -125,7 +123,28 @@ export const updateAdminAccountApi = async (req, res) => {
       });
     }
 
-    // Check if 'all' permission is being updated
+    if (currentAdmin.permission === "all") {
+      // Admin with 'all' permission can update any other admin (even older ones)
+      // No restrictions for 'all' permission admins
+    } else {
+      // Check if the current admin is trying to update an older 'read' or 'update' permission admin
+      if (admin.createdAt < currentAdmin.createdAt) {
+        return res.status(403).json({
+          success: false,
+          message: "You cannot update older accounts with 'read' or 'update' permission.",
+        });
+      }
+    }
+
+    // If permission is provided, ensure it is valid for 'update' admins
+    if (permission && currentAdmin.permission === "update" && permission === "all") {
+      return res.status(400).json({
+        success: false,
+        message: "Admins with 'update' permission cannot change permissions to 'all'.",
+      });
+    }
+
+    // If permission is being updated to 'all', ensure the current admin has the necessary rights
     if (permission && permission === "all" && currentAdmin.permission === "all") {
       if (admin.createdAt < currentAdmin.createdAt) {
         return res.status(403).json({
@@ -133,26 +152,6 @@ export const updateAdminAccountApi = async (req, res) => {
           message: "You cannot update 'all' permission admins who were created earlier than you.",
         });
       }
-    }
-
-    // Check permission and createdAt for "update" permission admins
-    if (adminRoles.includes("update")) {
-      if (["read", "create", "delete"].includes(admin.permission)) {
-        // Allow updates for admins with "read", "create", or "delete" permission
-      } else if (admin.permission === "update" && admin.createdAt < currentAdmin.createdAt) {
-        return res.status(403).json({
-          success: false,
-          message: "You cannot update details of older accounts with 'update' permission.",
-        });
-      }
-    }
-
-    // If permission is provided, ensure it is valid for 'update' admins
-    if (permission && adminRoles.includes("update") && permission === "all") {
-      return res.status(400).json({
-        success: false,
-        message: "Admins with 'update' permission cannot change permissions to 'all'.",
-      });
     }
 
     // Update fields if provided
@@ -189,6 +188,7 @@ export const updateAdminAccountApi = async (req, res) => {
     });
   }
 };
+
 
 
 export const createAdminAccountPermissionApi = async (req, res) => {
