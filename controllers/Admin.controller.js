@@ -126,9 +126,17 @@ export const updateAdminAccountApi = async (req, res) => {
       });
     }
 
-    // If the current admin has "all" permission, they can update any admin
+    // Admin with 'all' permission can update any other admin
     if (currentAdmin.permission === "all") {
-      // Admin with 'all' permission can update any other admin (even older ones)
+      // If both admins have 'all' permission, check the creation date for priority
+      if (admin.permission === "all") {
+        if (admin.createdAt < currentAdmin.createdAt) {
+          return res.status(403).json({
+            success: false,
+            message: "You cannot update 'all' permission admins who were created earlier than you.",
+          });
+        }
+      }
     } else {
       // If both admins have "update" permission, check the creation date
       if (currentAdmin.permission === "update" && admin.permission === "update") {
@@ -140,21 +148,20 @@ export const updateAdminAccountApi = async (req, res) => {
           });
         }
       }
-    }
 
-    // If permission is provided, ensure it is valid for 'update' admins
-    if (permission && currentAdmin.permission === "update" && permission === "all") {
-      return res.status(400).json({
-        success: false,
-        message: "Admins with 'update' permission cannot change permissions to 'all'.",
-      });
-    }
-
-    if (permission && permission === "all" && admin.permission === "all" && currentAdmin.permission === "all") {
-      if (admin.createdAt < currentAdmin.createdAt) {
-        return res.status(403).json({
+      // Prevent 'update' admins from changing permission to 'all'
+      if (permission && currentAdmin.permission === "update" && permission === "all") {
+        return res.status(400).json({
           success: false,
-          message: "You cannot update 'all' permission admins who were created earlier than you.",
+          message: "Admins with 'update' permission cannot change permissions to 'all'.",
+        });
+      }
+
+      // Ensure only valid permissions are set (read, create, delete)
+      if (permission && currentAdmin.permission === "update" && !['read', 'create', 'delete'].includes(permission)) {
+        return res.status(400).json({
+          success: false,
+          message: "Admins with 'update' permission can only assign 'read', 'create', or 'delete' permissions.",
         });
       }
     }
@@ -193,6 +200,8 @@ export const updateAdminAccountApi = async (req, res) => {
     });
   }
 };
+
+
 
 export const createAdminAccountPermissionApi = async (req, res) => {
   const { name, email, mobile, password, permission } = req.body;
