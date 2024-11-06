@@ -84,9 +84,19 @@ export const createAdminAccountApi = async (req, res) => {
   }
 };
 // update admin
+// Utility function to validate password
+const validatePassword = (password) => {
+  if (password.length < 5) return "Password must be at least 5 characters long.";
+  if (!/[A-Z]/.test(password)) return "Password must contain at least one uppercase letter.";
+  if (!/[a-z]/.test(password)) return "Password must contain at least one lowercase letter.";
+  if (!/[0-9]/.test(password)) return "Password must contain at least one number.";
+  if (!/[\W_]/.test(password)) return "Password must contain at least one special character.";
+  return null;
+};
+
 export const updateAdminAccountApi = async (req, res) => {
   const { id } = req.params;
-  const { name, email, mobile, password } = req.body;
+  const { name, email, mobile, password, permission } = req.body;
   const adminRoles = req.user.permission;
 
   // Check if the user has permission to update admin details or password
@@ -99,7 +109,6 @@ export const updateAdminAccountApi = async (req, res) => {
 
   try {
     const currentAdmin = await Admin.findById(req.user._id);
-
     if (!currentAdmin) {
       return res.status(404).json({
         success: false,
@@ -116,109 +125,43 @@ export const updateAdminAccountApi = async (req, res) => {
       });
     }
 
-    // If the current admin has "update" permission, allow updating, but restrict by createdAt
+    // Check permission and createdAt for "update" permission admins
     if (adminRoles.includes("update")) {
-      // If the admin is trying to update an older account (based on createdAt), deny the action
-      if (admin.createdAt < currentAdmin.createdAt) {
+      if (["read", "create", "delete"].includes(admin.permission)) {
+        // Allow updates for admins with "read", "create", or "delete" permission
+      } else if (admin.permission === "update" && admin.createdAt < currentAdmin.createdAt) {
         return res.status(403).json({
           success: false,
-          message: "You cannot update details of older accounts.",
+          message: "You cannot update details of older accounts with 'update' permission.",
         });
-      }
-
-      // If the admin is updating a newer account, allow updates on name, email, mobile, and password
-      if (name) admin.name = name;
-      if (email) admin.email = email;
-      if (mobile) admin.mobile = mobile;
-
-      // Password handling: only update if password is provided and validate it
-      if (password) {
-        // Validate the password based on requirements
-        if (password.length < 5) {
-          return res.status(400).json({
-            success: false,
-            message: "Password must be at least 5 characters long.",
-          });
-        }
-        if (!/[A-Z]/.test(password)) {
-          return res.status(400).json({
-            success: false,
-            message: "Password must contain at least one uppercase letter.",
-          });
-        }
-        if (!/[a-z]/.test(password)) {
-          return res.status(400).json({
-            success: false,
-            message: "Password must contain at least one lowercase letter.",
-          });
-        }
-        if (!/[0-9]/.test(password)) {
-          return res.status(400).json({
-            success: false,
-            message: "Password must contain at least one number.",
-          });
-        }
-        if (!/[\W_]/.test(password)) {
-          return res.status(400).json({
-            success: false,
-            message: "Password must contain at least one special character.",
-          });
-        }
-
-        // Update the password if validation passes
-        admin.password = password;  // Replace with your existing password hashing method if needed
       }
     }
 
-    // If the admin has "all" permission, they can update any field (name, email, mobile, password)
-    if (adminRoles.includes("all")) {
-      // Restrict update on older accounts
-      if (admin.createdAt < currentAdmin.createdAt) {
-        return res.status(403).json({
+    // If permission is provided, ensure it is valid for 'update' admins
+    if (permission && adminRoles.includes("update") && permission === "all") {
+      return res.status(400).json({
+        success: false,
+        message: "Admins with 'update' permission cannot change permissions to 'all'.",
+      });
+    }
+
+    // Update fields if provided
+    if (name) admin.name = name;
+    if (email) admin.email = email;
+    if (mobile) admin.mobile = mobile;
+    if (permission) admin.permission = permission;
+
+    // Password handling: validate and update if password is provided
+    if (password) {
+      const passwordValidation = validatePassword(password);
+      if (passwordValidation) {
+        return res.status(400).json({
           success: false,
-          message: "You cannot update details of older accounts.",
+          message: passwordValidation,
         });
       }
-
-      // Validate and update password if provided
-      if (password) {
-        if (password.length < 5) {
-          return res.status(400).json({
-            success: false,
-            message: "Password must be at least 5 characters long.",
-          });
-        }
-        if (!/[A-Z]/.test(password)) {
-          return res.status(400).json({
-            success: false,
-            message: "Password must contain at least one uppercase letter.",
-          });
-        }
-        if (!/[a-z]/.test(password)) {
-          return res.status(400).json({
-            success: false,
-            message: "Password must contain at least one lowercase letter.",
-          });
-        }
-        if (!/[0-9]/.test(password)) {
-          return res.status(400).json({
-            success: false,
-            message: "Password must contain at least one number.",
-          });
-        }
-        if (!/[\W_]/.test(password)) {
-          return res.status(400).json({
-            success: false,
-            message: "Password must contain at least one special character.",
-          });
-        }
-
-        admin.password = password;  // Replace with your existing password hashing method if needed
-      }
-
-      if (name) admin.name = name;
-      if (email) admin.email = email;
-      if (mobile) admin.mobile = mobile;
+      admin.password = password; // Ensure to hash the password before saving if necessary
+      admin.tokenVersion += 1; // Increment tokenVersion to force logout if password is updated
     }
 
     // Save the updated admin details
@@ -228,7 +171,6 @@ export const updateAdminAccountApi = async (req, res) => {
       success: true,
       message: "Admin details updated successfully.",
     });
-
   } catch (error) {
     return res.status(500).json({
       success: false,
@@ -237,9 +179,6 @@ export const updateAdminAccountApi = async (req, res) => {
     });
   }
 };
-
-
-
 
 export const createAdminAccountPermissionApi = async (req, res) => {
   const { name, email, mobile, password, permission } = req.body;
@@ -531,7 +470,7 @@ export const getAdminByIdApi = asyncHandler(async (req, res) => {
 
   // Check if the user has the required permissions
   const userPermissions = req.user.permission;
-  if (userPermissions !== "all" && userPermissions !== "read"&&userPermissions !== "update") {
+  if (userPermissions !== "all" && userPermissions !== "read" && userPermissions !== "update") {
     return res.status(403).json({
       success: false,
       message: "You do not have permission to access this resource.",
