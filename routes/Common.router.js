@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { validationResult } from "express-validator";
 import { forgetPasswordRequestOtp, loginOtpVerifyValidation, loginValidation, OtpVerificationValidation } from "../validators/Common.validator.js";
-import { LoginApi, requestPasswordResetOtpApi, resetPasswordApi, verifyOtpForLoginApi } from "../controllers/Common.controller.js";
+import {  getRandomOurDoctorApi, LoginApi, requestPasswordResetOtpApi, resetPasswordApi, searchOurDoctorApi, verifyOtpForLoginApi } from "../controllers/Common.controller.js";
 const router = Router();
 
 router.route("/login").post(
@@ -49,5 +49,8 @@ router.route("/forgot-password/verify-otp").patch(
   },
   resetPasswordApi
 );
+
+router.route("/our-doctor/:search").get(searchOurDoctorApi);
+router.route("/our-doctor").get(getRandomOurDoctorApi);
 
 export default router;

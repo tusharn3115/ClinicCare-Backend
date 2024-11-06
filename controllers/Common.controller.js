@@ -6,6 +6,7 @@ import jwt from "jsonwebtoken";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { userVerificationTemplate } from "../utils/EmailTemplate/OtpTemplateTheme.js";
 import { sendEmail } from "../utils/SendEmail.js";
+import Service from "../models/Services.model.js";
 
 export const requestPasswordResetOtpApi = async (req, res) => {
   const { email } = req.body;
@@ -206,7 +207,7 @@ export const LoginApi = asyncHandler(async (req, res) => {
       const verificationLink = `${process.env.FRONTEND_URL}/api/v1/user/verify-user-email?token=${verificationToken}`;
 
       // Prepare and send verification email
-      const emailContent = userVerificationTemplate(user.name, verificationLink,verificationToken);
+      const emailContent = userVerificationTemplate(user.name, verificationLink, verificationToken);
       await sendEmail(user.email, "Verify Your Email - Clinic Care", emailContent);
 
       return res.status(400).json({
@@ -366,6 +367,222 @@ export const verifyOtpForLoginApi = asyncHandler(async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Server error.",
+      error: error.message,
+    });
+  }
+});
+
+// our doctor
+export const searchOurDoctorApi = asyncHandler(async (req, res) => {
+  try {
+    const { search } = req.params;
+
+    // Create a case-insensitive regex from the search term if provided
+    const regex = search ? new RegExp(search, "i") : null;
+
+    // Fetch services and populate necessary fields (doctor and clinic)
+    const services = await Service.find()
+      .select("-createdAt -updatedAt")
+      .populate({
+        path: "clinicId",
+        select: "name address city state country", // Clinic info
+      })
+      .populate({
+        path: "doctorId",
+        select: "name specialization experience profileUrl highlights hobbies", // Doctor info including highlights and hobbies
+      })
+      .limit(search ? 0 : 20) // Limit to 20 records if no search term is provided
+      .exec();
+
+    // A set to track unique doctors by their _id
+    const seenDoctors = new Set();
+    const filteredServices = [];
+
+    // Filter the services to match the search term across all relevant fields if search is provided
+    if (regex) {
+      services.forEach((service) => {
+        const clinic = service.clinicId || {};
+        const doctor = service.doctorId || {};
+
+        // Extract clinic and doctor details
+        const clinicName = clinic.name || "";
+        const clinicState = clinic.state || "";
+        const clinicCity = clinic.city || "";
+        const clinicCountry = clinic.country || "";
+        const clinicAddress = clinic.address || "";
+
+        const doctorName = doctor.name || "";
+        const doctorExperience = doctor.experience || "";
+        const doctorSpecialization = doctor.specialization || "";
+        const doctorHighlights = doctor.highlights || [];
+        const doctorHobbies = doctor.hobbies || [];
+
+        const serviceTreatmentName = service.treatmentName || "";
+        const serviceSpecialty = service.specialty || "";
+
+        // Combine the relevant fields into one search string
+        const combinedSearchString = `${clinicName} ${clinicState} ${clinicCity} ${clinicCountry} ${clinicAddress} ${doctorName} ${doctorExperience} ${doctorSpecialization} ${serviceTreatmentName} ${serviceSpecialty}`;
+
+        // Check if the search term matches
+        if (combinedSearchString.match(regex)) {
+          // Check if this doctor has already been added (to avoid duplicates)
+          if (!seenDoctors.has(doctor._id)) {
+            // Add the doctor _id to the seen set and add the service to the results
+            seenDoctors.add(doctor._id);
+            filteredServices.push(service);
+          }
+        }
+      });
+    }
+
+    // If no search was provided, return the first 20 records without filtering
+    if (!regex) {
+      return res.status(200).json({
+        success: true,
+        message: "20 Random services retrieved successfully.",
+        data: services.map((service) => ({
+          _id: service.doctorId._id,
+          treatmentName: service.treatmentName,
+          specialty: service.specialty,
+          clinicInfo: [
+            {
+              name: service.clinicId.name,
+              address: service.clinicId.address,
+              state: service.clinicId.state,
+              city: service.clinicId.city,
+              country: service.clinicId.country,
+            },
+          ],
+          doctorInfo: {
+            name: service.doctorId.name,
+            highlights: service.doctorId.highlights,
+            hobbies: service.doctorId.hobbies,
+            experience: service.doctorId.experience,
+            specialization: service.doctorId.specialization,
+            profileUrl: service.doctorId.profileUrl,
+          },
+        })),
+      });
+    }
+
+    // If filtered services are empty after search
+    if (filteredServices.length === 0) {
+      return res.status(200).json({
+        success: true,
+        data: [],
+        message: "No services found matching your search criteria.",
+      });
+    }
+
+    // Return the filtered services with unique doctors in the desired format
+    return res.status(200).json({
+      success: true,
+      message: "Services retrieved successfully.",
+      data: filteredServices.map((service) => ({
+        _id: service.doctorId._id,
+        treatmentName: service.treatmentName,
+        specialty: service.specialty,
+        clinicInfo: [
+          {
+            name: service.clinicId.name,
+            address: service.clinicId.address,
+            state: service.clinicId.state,
+            city: service.clinicId.city,
+            country: service.clinicId.country,
+          },
+        ],
+        doctorInfo: {
+          name: service.doctorId.name,
+          highlights: service.doctorId.highlights,
+          hobbies: service.doctorId.hobbies,
+          experience: service.doctorId.experience,
+          specialization: service.doctorId.specialization,
+          profileUrl: service.doctorId.profileUrl,
+        },
+      })),
+    });
+  } catch (error) {
+    console.error("Error searching for services: ", error);
+    return res.status(500).json({
+      success: false,
+      message: "Error searching for services.",
+      error: error.message,
+    });
+  }
+});
+
+export const getRandomOurDoctorApi = asyncHandler(async (req, res) => {
+  try {
+    // Fetch 20 random records from the Service collection
+    const randomServices = await Service.aggregate([
+      { $sample: { size: 20 } }, // Randomly select 20 records
+      {
+        $lookup: {
+          from: "clinics", // Assuming the collection name for clinic is "clinics"
+          localField: "clinicId", // Reference to clinicId field in Service
+          foreignField: "_id", // Reference to _id field in the Clinic collection
+          as: "clinicId", // Alias for the clinic data
+        },
+      },
+      {
+        $lookup: {
+          from: "doctors", // Assuming the collection name for doctors is "doctors"
+          localField: "doctorId", // Reference to doctorId field in Service
+          foreignField: "_id", // Reference to _id field in the Doctor collection
+          as: "doctorId", // Alias for the doctor data
+        },
+      },
+      {
+        $unwind: "$doctorId", // Unwind to work with individual doctor data
+      },
+      {
+        $group: {
+          _id: "$doctorId._id", // Group by unique doctorId
+          treatmentName: { $first: "$treatmentName" },
+          specialty: { $first: "$specialty" },
+          clinicInfo: { $first: "$clinicId" }, // Take the first occurrence of the clinic data
+          doctorInfo: { $first: "$doctorId" }, // Take the first occurrence of the doctor data
+        },
+      },
+      {
+        $project: {
+          _id: 1,
+          treatmentName: 1,
+          specialty: 1,
+          "clinicInfo.name": 1,
+          "clinicInfo.address": 1,
+          "clinicInfo.city": 1,
+          "clinicInfo.state": 1,
+          "clinicInfo.country": 1,
+          "doctorInfo.name": 1,
+          "doctorInfo.specialization": 1,
+          "doctorInfo.experience": 1,
+          "doctorInfo.profileUrl": 1,
+          "doctorInfo.highlights": 1,
+          "doctorInfo.hobbies": 1,
+        },
+      },
+    ]);
+
+    // Check if no random services were found
+    if (randomServices.length === 0) {
+      return res.status(200).json({
+        success: false,
+        message: "No random services found.",
+        data: [],
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "20 Random services retrieved successfully.",
+      data: randomServices,
+    });
+  } catch (error) {
+    console.error("Error fetching random services: ", error);
+    return res.status(500).json({
+      success: false,
+      message: "Error fetching random services.",
       error: error.message,
     });
   }
