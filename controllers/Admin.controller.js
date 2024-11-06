@@ -1,4 +1,4 @@
-import {  handleOtpGenerationAdmin, handleVerifiedAdmin, sendAdminCreateEmail, sendOtpEmailToDoctor } from "../handlers/Admin.handler.js";
+import { handleOtpGenerationAdmin, handleVerifiedAdmin, sendAdminCreateEmail, sendOtpEmailToDoctor } from "../handlers/Admin.handler.js";
 import Admin from "../models/Admin.model.js";
 import Doctor from "../models/Doctor.model.js";
 import User from "../models/User.model.js";
@@ -6,8 +6,6 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import mongoose from "mongoose";
 import { completedDoctorAccountTemplate, rejectedDoctorAccountTemplate, bannedDoctorAccountTemplate } from "../utils/EmailTemplate/OtpTemplateTheme.js";
 import { sendEmail } from "../utils/SendEmail.js";
-
-
 
 // get active admin data
 export const getMeActiveAdminDetailsApi = async (req, res) => {
@@ -40,7 +38,6 @@ export const getMeActiveAdminDetailsApi = async (req, res) => {
 };
 // create admin account api
 export const createAdminAccountApi = async (req, res) => {
-
   const { name, email, mobile, password, permission } = req.body;
 
   try {
@@ -76,7 +73,6 @@ export const createAdminAccountApi = async (req, res) => {
 
     // Handle OTP generation for the new admin
     return handleOtpGenerationAdmin(newAdmin, res);
-    
   } catch (error) {
     // Catch and return server error
     return res.status(500).json({
@@ -87,6 +83,163 @@ export const createAdminAccountApi = async (req, res) => {
     });
   }
 };
+// update admin
+export const updateAdminAccountApi = async (req, res) => {
+  const { id } = req.params;
+  const { name, email, mobile, password } = req.body;
+  const adminRoles = req.user.permission;
+
+  // Check if the user has permission to update admin details or password
+  if (!adminRoles.includes("all") && !adminRoles.includes("update")) {
+    return res.status(403).json({
+      success: false,
+      message: "You do not have permission to update admin details.",
+    });
+  }
+
+  try {
+    const currentAdmin = await Admin.findById(req.user._id);
+
+    if (!currentAdmin) {
+      return res.status(404).json({
+        success: false,
+        message: "Current admin not found.",
+      });
+    }
+
+    // Find the admin to be updated by _id
+    const admin = await Admin.findById(id);
+    if (!admin) {
+      return res.status(404).json({
+        success: false,
+        message: "Admin not found.",
+      });
+    }
+
+    // If the current admin has "update" permission, allow updating, but restrict by createdAt
+    if (adminRoles.includes("update")) {
+      // If the admin is trying to update an older account (based on createdAt), deny the action
+      if (admin.createdAt < currentAdmin.createdAt) {
+        return res.status(403).json({
+          success: false,
+          message: "You cannot update details of older accounts.",
+        });
+      }
+
+      // If the admin is updating a newer account, allow updates on name, email, mobile, and password
+      if (name) admin.name = name;
+      if (email) admin.email = email;
+      if (mobile) admin.mobile = mobile;
+
+      // Password handling: only update if password is provided and validate it
+      if (password) {
+        // Validate the password based on requirements
+        if (password.length < 5) {
+          return res.status(400).json({
+            success: false,
+            message: "Password must be at least 5 characters long.",
+          });
+        }
+        if (!/[A-Z]/.test(password)) {
+          return res.status(400).json({
+            success: false,
+            message: "Password must contain at least one uppercase letter.",
+          });
+        }
+        if (!/[a-z]/.test(password)) {
+          return res.status(400).json({
+            success: false,
+            message: "Password must contain at least one lowercase letter.",
+          });
+        }
+        if (!/[0-9]/.test(password)) {
+          return res.status(400).json({
+            success: false,
+            message: "Password must contain at least one number.",
+          });
+        }
+        if (!/[\W_]/.test(password)) {
+          return res.status(400).json({
+            success: false,
+            message: "Password must contain at least one special character.",
+          });
+        }
+
+        // Update the password if validation passes
+        admin.password = password;  // Replace with your existing password hashing method if needed
+      }
+    }
+
+    // If the admin has "all" permission, they can update any field (name, email, mobile, password)
+    if (adminRoles.includes("all")) {
+      // Restrict update on older accounts
+      if (admin.createdAt < currentAdmin.createdAt) {
+        return res.status(403).json({
+          success: false,
+          message: "You cannot update details of older accounts.",
+        });
+      }
+
+      // Validate and update password if provided
+      if (password) {
+        if (password.length < 5) {
+          return res.status(400).json({
+            success: false,
+            message: "Password must be at least 5 characters long.",
+          });
+        }
+        if (!/[A-Z]/.test(password)) {
+          return res.status(400).json({
+            success: false,
+            message: "Password must contain at least one uppercase letter.",
+          });
+        }
+        if (!/[a-z]/.test(password)) {
+          return res.status(400).json({
+            success: false,
+            message: "Password must contain at least one lowercase letter.",
+          });
+        }
+        if (!/[0-9]/.test(password)) {
+          return res.status(400).json({
+            success: false,
+            message: "Password must contain at least one number.",
+          });
+        }
+        if (!/[\W_]/.test(password)) {
+          return res.status(400).json({
+            success: false,
+            message: "Password must contain at least one special character.",
+          });
+        }
+
+        admin.password = password;  // Replace with your existing password hashing method if needed
+      }
+
+      if (name) admin.name = name;
+      if (email) admin.email = email;
+      if (mobile) admin.mobile = mobile;
+    }
+
+    // Save the updated admin details
+    await admin.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Admin details updated successfully.",
+    });
+
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Server error.",
+      error: error.message,
+    });
+  }
+};
+
+
+
 
 export const createAdminAccountPermissionApi = async (req, res) => {
   const { name, email, mobile, password, permission } = req.body;
@@ -140,7 +293,7 @@ export const createAdminAccountPermissionApi = async (req, res) => {
       email: admin.email,
     });
   } catch (error) {
-    console.log(error)
+    console.log(error);
     // Catch and return server error
     return res.status(500).json({
       email,
@@ -264,11 +417,7 @@ export const createDoctorApi = async (req, res) => {
       });
     }
 
-    const existingEmail = await Promise.all([
-      Admin.findOne({ email }),
-      User.findOne({ email }),
-      Doctor.findOne({ email }),
-    ]);
+    const existingEmail = await Promise.all([Admin.findOne({ email }), User.findOne({ email }), Doctor.findOne({ email })]);
 
     if (existingEmail.some((doc) => doc)) {
       return res.status(400).json({
@@ -342,11 +491,11 @@ export const getAllAdminsApi = async (req, res) => {
         otp: 0,
         expiredOtpAt: 0,
         tokenVersion: 0,
-        activeDeviceExpiresAt:0,
-        updatedAt:0,
-        createdAt:0,
-        isSuperAdmin:0,
-        isVerified:0,
+        activeDeviceExpiresAt: 0,
+        updatedAt: 0,
+        createdAt: 0,
+        isSuperAdmin: 0,
+        isVerified: 0,
 
         __v: 0,
       })
@@ -382,7 +531,7 @@ export const getAdminByIdApi = asyncHandler(async (req, res) => {
 
   // Check if the user has the required permissions
   const userPermissions = req.user.permission;
-  if (userPermissions !== 'all' && userPermissions !== 'read') {
+  if (userPermissions !== "all" && userPermissions !== "read"&&userPermissions !== "update") {
     return res.status(403).json({
       success: false,
       message: "You do not have permission to access this resource.",
@@ -436,21 +585,19 @@ export const getAdminByIdApi = asyncHandler(async (req, res) => {
   }
 });
 
-
-
 export const adminSearchApi = asyncHandler(async (req, res) => {
   try {
-    const { search } = req.params; 
-    const searchCriteria = {}; 
+    const { search } = req.params;
+    const searchCriteria = {};
 
     // Check for "online" and allow partial match "on"
-    if (search.toLowerCase().startsWith('on')) {
+    if (search.toLowerCase().startsWith("on")) {
       searchCriteria.activeDevice = 1; // Active device is 1
-    } 
+    }
     // Check for "offline" and allow partial match "off"
-    else if (search.toLowerCase().startsWith('off')) {
+    else if (search.toLowerCase().startsWith("off")) {
       searchCriteria.activeDevice = 0; // Active device is 0
-    } 
+    }
     // If searching for a date or time
     else {
       // Regex patterns
@@ -465,24 +612,24 @@ export const adminSearchApi = asyncHandler(async (req, res) => {
       // Try parsing the search input
       if (fullDateTimeRegex.test(search)) {
         // Parse the full date and time
-        const dateParts = search.split(' ');
+        const dateParts = search.split(" ");
         const date = dateParts[0];
         const time = dateParts[1];
 
         // Convert IST to UTC (subtract 5 hours 30 minutes)
-        const [year, month, day] = date.split('-').map(Number);
-        const [hour, minute, second] = time.split(':').map(Number);
+        const [year, month, day] = date.split("-").map(Number);
+        const [hour, minute, second] = time.split(":").map(Number);
         utcDateStart = new Date(Date.UTC(year, month - 1, day, hour - 5, minute - 30, second));
         utcDateEnd = new Date(utcDateStart.getTime() + 1000); // Match for one second later
       } else if (dateRegex.test(search)) {
         // If searching by date only (YYYY-MM-DD)
-        const [year, month, day] = search.split('-').map(Number);
+        const [year, month, day] = search.split("-").map(Number);
         utcDateStart = new Date(Date.UTC(year, month - 1, day, 0, 0, 0)); // Start of the day in UTC
         utcDateEnd = new Date(Date.UTC(year, month - 1, day, 23, 59, 59)); // End of the day in UTC
       } else if (timeRegex.test(search)) {
         // If searching by time only (HH:mm:ss), match all dates at this time
-        const [hour, minute, second] = search.split(':').map(Number);
-        
+        const [hour, minute, second] = search.split(":").map(Number);
+
         // Set the UTC search criteria to find all records matching the specified time
         const currentDate = new Date(); // Get the current date
         utcDateStart = new Date(Date.UTC(currentDate.getUTCFullYear(), currentDate.getUTCMonth(), currentDate.getUTCDate(), hour - 5, minute - 30, second));
@@ -494,7 +641,7 @@ export const adminSearchApi = asyncHandler(async (req, res) => {
         utcDateEnd = new Date(Date.UTC(year + 1, 0, 1, 0, 0, 0)); // Start of the next year in UTC
       } else if (monthRegex.test(search)) {
         // If searching by month (YYYY-MM)
-        const [year, month] = search.split('-').map(Number);
+        const [year, month] = search.split("-").map(Number);
         utcDateStart = new Date(Date.UTC(year, month - 1, 1, 0, 0, 0)); // Start of the month in UTC
         utcDateEnd = new Date(Date.UTC(year, month, 1, 0, 0, 0)); // Start of the next month in UTC
       }
@@ -507,13 +654,8 @@ export const adminSearchApi = asyncHandler(async (req, res) => {
         };
       } else {
         // Fallback to general search if no date match
-        const regex = new RegExp(search, 'i'); // Case-insensitive regex for search
-        searchCriteria.$or = [
-          { name: { $regex: regex } },
-          { email: { $regex: regex } },
-          { mobile: { $regex: regex } },
-          { permission: { $regex: regex } },
-        ];
+        const regex = new RegExp(search, "i"); // Case-insensitive regex for search
+        searchCriteria.$or = [{ name: { $regex: regex } }, { email: { $regex: regex } }, { mobile: { $regex: regex } }, { permission: { $regex: regex } }];
       }
     }
 
@@ -534,7 +676,6 @@ export const adminSearchApi = asyncHandler(async (req, res) => {
       message: "Admins retrieved successfully.",
       data: admins,
     });
-
   } catch (error) {
     return res.status(500).json({
       success: false,
@@ -546,21 +687,26 @@ export const adminSearchApi = asyncHandler(async (req, res) => {
 
 export const deleteAdminApi = asyncHandler(async (req, res) => {
   const { adminId } = req.params; // Expecting the admin ID to delete in the request parameters
-
+  const adminRoles = req.user.permission;
   try {
     // Get the current admin's details from the database
     const currentAdmin = await Admin.findById(req.user._id);
-    
+
     if (!currentAdmin) {
       return res.status(404).json({
         success: false,
         message: "Current admin not found.",
       });
     }
-
+    if (!adminRoles.includes("all") && !adminRoles.includes("delete")) {
+      return res.status(403).json({
+        success: false,
+        message: "You do not have permission to delete this admin",
+      });
+    }
     // Find the admin to be deleted
     const adminToDelete = await Admin.findById(adminId);
-    
+
     if (!adminToDelete) {
       return res.status(404).json({
         success: false,
@@ -575,18 +721,6 @@ export const deleteAdminApi = asyncHandler(async (req, res) => {
         message: "You cannot delete your own account.",
       });
     }
-
-    // Check if the current admin has permission to delete
-    if (currentAdmin.permission !== 'all' && currentAdmin.permission !== 'delete') {
-      return res.status(403).json({
-        success: false,
-        message: "You do not have permission to delete this admin.",
-      });
-    }
-
-    // Log current and admin to delete createdAt for debugging
-    console.log(`Current Admin Created At: ${currentAdmin.createdAt}`);
-    console.log(`Admin To Delete Created At: ${adminToDelete.createdAt}`);
 
     // Check if the admin to be deleted is older than the current admin
     if (adminToDelete.createdAt < currentAdmin.createdAt) {
@@ -603,7 +737,6 @@ export const deleteAdminApi = asyncHandler(async (req, res) => {
       success: true,
       message: "Admin deleted successfully.",
     });
-    
   } catch (error) {
     console.error("Error deleting admin: ", error);
     return res.status(500).json({
@@ -613,8 +746,6 @@ export const deleteAdminApi = asyncHandler(async (req, res) => {
     });
   }
 });
-
-
 
 // get all submitted documents of doctor for verification [All]
 export const getAllSubmittedDocumentsApi = asyncHandler(async (req, res) => {
@@ -692,7 +823,6 @@ export const getAllSubmittedDocumentsApi = asyncHandler(async (req, res) => {
   }
 });
 
-
 export const getAllDoctorApi = asyncHandler(async (req, res) => {
   try {
     // Get page and limit from query params, default to page 1 and 10 records per page
@@ -723,7 +853,7 @@ export const getAllDoctorApi = asyncHandler(async (req, res) => {
         status: 0,
         newAccountState: 0,
         adminMessage: 0,
-       
+
         createdAt: 0,
         degreeUrl: 0,
         experience: 0,
@@ -767,9 +897,6 @@ export const getAllDoctorApi = asyncHandler(async (req, res) => {
     });
   }
 });
-
-
-
 
 // only single data fetch
 export const getDoctorByIdAdminApi = asyncHandler(async (req, res) => {

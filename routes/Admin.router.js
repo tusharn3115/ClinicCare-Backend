@@ -20,6 +20,8 @@ import {
   
   searchDoctorsSubmittedApi,
   
+  updateAdminAccountApi,
+  
   verifyAdminAccountOtpApi,
 } from "../controllers/Admin.controller.js";
 import { AdminVerifyMiddleware } from "../middlewares/AdminVerify.middleware.js";
@@ -29,6 +31,7 @@ import {
   adminOtpResendOtpValidation,
   adminOtpVerificationValidation,
   adminRegisterValidation,
+  updateAdminValidation,
   validateChangeDoctorStatus,
 } from "../validators/Admin.validator.js";
 
@@ -47,6 +50,18 @@ router.route("/create-account").post(
     next();
   },
   createAdminAccountApi
+);
+router.route("/update-admin-account/:id").post(
+  updateAdminValidation,
+  (req, res, next) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ success: false, message: errors.array() });
+    }
+    next();
+  },
+  AdminVerifyMiddleware,
+  updateAdminAccountApi
 );
 
 router.route("/get-all-admin").get(
