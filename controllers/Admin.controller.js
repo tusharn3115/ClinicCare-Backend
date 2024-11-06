@@ -125,6 +125,16 @@ export const updateAdminAccountApi = async (req, res) => {
       });
     }
 
+    // Check if 'all' permission is being updated
+    if (permission && permission === "all" && currentAdmin.permission === "all") {
+      if (admin.createdAt < currentAdmin.createdAt) {
+        return res.status(403).json({
+          success: false,
+          message: "You cannot update 'all' permission admins who were created earlier than you.",
+        });
+      }
+    }
+
     // Check permission and createdAt for "update" permission admins
     if (adminRoles.includes("update")) {
       if (["read", "create", "delete"].includes(admin.permission)) {
@@ -179,6 +189,7 @@ export const updateAdminAccountApi = async (req, res) => {
     });
   }
 };
+
 
 export const createAdminAccountPermissionApi = async (req, res) => {
   const { name, email, mobile, password, permission } = req.body;
