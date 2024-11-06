@@ -13,7 +13,7 @@ cloudinary.config({
 });
 
 export const userRegisterApi = asyncHandler(async (req, res) => {
-  const { name, dob, email, mobile, bloodGroup, address, state, city, country, password } = req.body;
+  const { name, dob, email, mobile, bloodGroup, address, state, city, country, password, pincode } = req.body;
   let profileUrl;
 
   try {
@@ -68,6 +68,7 @@ export const userRegisterApi = asyncHandler(async (req, res) => {
       city,
       country,
       password,
+      pincode,
       profileUrl,
     });
 
@@ -79,7 +80,7 @@ export const userRegisterApi = asyncHandler(async (req, res) => {
     const verificationLink = `${process.env.FRONTEND_URL}/api/v1/user/verify-user-email?token=${verificationToken}`;
 
     // Prepare and send verification email
-    const emailContent = userVerificationTemplate(data.name, verificationLink,verificationToken);
+    const emailContent = userVerificationTemplate(data.name, verificationLink, verificationToken);
     await sendEmail(data.email, "Verify Your Email - Clinic Care", emailContent);
 
     // Respond to the client

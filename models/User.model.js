@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
-import jwt from 'jsonwebtoken'
+import jwt from 'jsonwebtoken';
+
 const userSchema = new mongoose.Schema(
   {
     name: {
@@ -29,6 +30,10 @@ const userSchema = new mongoose.Schema(
     },
     country: {
       type: String,
+    },
+    pincode: {
+      type: String,
+      required: true,
     },
     mobile: {
       type: String,
@@ -86,9 +91,11 @@ userSchema.pre("save", async function (next) {
   await this.generateHashPassword();
   next();
 });
+
 userSchema.methods.generateVerificationToken = function () {
   return jwt.sign({ id: this._id }, process.env.JWT_SECRET, { expiresIn: '1h' });
 };
+
 const User = mongoose.model("User", userSchema);
 
 export default User;
