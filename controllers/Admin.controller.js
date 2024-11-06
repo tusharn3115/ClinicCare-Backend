@@ -126,7 +126,7 @@ export const updateAdminAccountApi = async (req, res) => {
     }
 
     // Prevent changing own permission
-    if (currentAdmin._id.toString() === admin._id.toString() && permission) {
+    if (currentAdmin._id.toString() === admin._id.toString() && permission && permission !== currentAdmin.permission) {
       return res.status(400).json({
         success: false,
         message: "You cannot change your own permission.",
