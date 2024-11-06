@@ -139,7 +139,7 @@ export const updateAdminAccountApi = async (req, res) => {
             message: "You cannot update older accounts with 'update' permission.",
           });
         }
-      } 
+      }
     }
 
     // If permission is provided, ensure it is valid for 'update' admins
@@ -150,8 +150,7 @@ export const updateAdminAccountApi = async (req, res) => {
       });
     }
 
-    // If permission is being updated to 'all', ensure the current admin has the necessary rights
-    if (permission && permission === "all" && currentAdmin.permission === "all") {
+    if (permission && permission === "all" && admin.permission === "all" && currentAdmin.permission === "all") {
       if (admin.createdAt < currentAdmin.createdAt) {
         return res.status(403).json({
           success: false,
@@ -194,7 +193,6 @@ export const updateAdminAccountApi = async (req, res) => {
     });
   }
 };
-
 
 export const createAdminAccountPermissionApi = async (req, res) => {
   const { name, email, mobile, password, permission } = req.body;
