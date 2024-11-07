@@ -28,7 +28,7 @@ export const sendOtpEmailCommon = async (admin, type) => {
 export const deleteImages = async (photos) => {
   for (const photoUrl of photos) {
     const publicId = getPublicIdFromUrl(photoUrl);
-    console.log(publicId);
+    
     const deleteResponse = await cloudinary.v2.uploader.destroy(publicId, { resource_type: "image" });
     if (deleteResponse.result !== "ok") {
       throw new Error("Error deleting photo from Cloudinary.");

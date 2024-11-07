@@ -1,11 +1,14 @@
 import Admin from "../models/Admin.model.js";
 import Doctor from "../models/Doctor.model.js";
+import Service from "../models/Services.model.js";
+import Clinic from "../models/Clinic.model.js";
 import User from "../models/User.model.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { v2 as cloudinary } from "cloudinary";
 import { sendEmail } from "../utils/SendEmail.js";
 import { userVerificationTemplate } from "../utils/EmailTemplate/OtpTemplateTheme.js";
 import jwt from "jsonwebtoken";
+import PlatformFee from "../models/PlatformFee.model.js";
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
   api_key: process.env.CLOUDINARY_API_KEY,
@@ -158,3 +161,45 @@ export const verifyUserEmailApi = asyncHandler(async (req, res) => {
     });
   }
 });
+
+// Service data
+export const getServiceByIdApi = async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    // Fetch the service by ID
+    const service = await Service.findById(id).populate("doctorId", "name profileUrl experience specialization").populate("clinicId", "name address city state country lat long").exec();
+
+    if (!service) {
+      return res.status(404).json({ message: "Service not found" });
+    }
+
+    // Get the doctor details from the doctorId in the Service
+    const doctorDetails = await Doctor.findById(service.doctorId).select("name profileUrl experience specialization").exec();
+
+    res.status(200).json({
+      data: { service, doctor: doctorDetails },
+      success: true,
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+export const getPlatformFeeApi = async (req, res) => {
+  try {
+    // Fetch the platform fee details
+    const platformFee = await PlatformFee.findOne().exec();
+
+    if (!platformFee) {
+      return res.status(404).json({ message: "Platform Fee not found", success: false });
+    }
+
+    // Send the response with only the fee value
+    res.status(200).json({ fees: platformFee.fees, success: true });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Server error", success: false });
+  }
+};

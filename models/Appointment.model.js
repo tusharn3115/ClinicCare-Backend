@@ -1,80 +1,48 @@
-import mongoose from "mongoose";
+const mongoose = require('mongoose');
 
-const { Schema } = mongoose;
-
-const AppointmentSchema = new Schema(
+const appointmentSchema = new mongoose.Schema(
   {
-    name: {
-      type: String,
-      trim: true,
-    },
-    address: {
-      type: String,
-    },
-    contactNumber: {
-      type: String,
-    },
-    lat: {
-      type: Number,
-    },
-    long: {
-      type: Number,
-    },
-    state: {
-      type: String,
-    },
-    city: {
-      type: String,
-    },
-    country: {
-      type: String,
-    },
-    fullAddress: {
-      type: Object,
-    },
-    day: [
-      {
-        name: {
-          type: String,
-        },
-        openingTime: {
-          type: String,
-          validate: {
-            validator: function (value) {
-              return this.status === "closed" || value;
-            },
-            message: "Opening time is required when the status is not closed.",
-          },
-        },
-        closingTime: {
-          type: String,
-          validate: {
-            validator: function (value) {
-              return this.status === "closed" || value;
-            },
-            message: "Closing time is required when the status is not closed.",
-          },
-        },
-        status: {
-          type: String,
-          enum: ["open", "closed"],
-        },
-      },
-    ],
-    clinicPhotos: {
-      type: [String],
-    },
-    workPhotos: {
-      type: [String],
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true
     },
     doctorId: {
-      type: Schema.Types.ObjectId,
-      ref: "Doctor",
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Doctor',
+      required: true
     },
+    serviceId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Service',
+      required: true
+    },
+    appointmentDate: {
+      type: Date,
+      required: true
+    },
+    appointmentTime: {
+      type: String,
+      required: true
+    },
+    duration: {
+      type: String,
+      enum: ['15 min', '30 min', '45 min', '1 hour'],
+      required: true
+    },
+    status: {
+      type: String,
+      enum: ['pending', 'confirmed', 'completed', 'canceled'],
+      default: 'pending'
+    },
+    timestamp: {
+      type: Date,
+      default: Date.now
+    }
   },
   { timestamps: true }
 );
 
-const Appointment = mongoose.model("Appointment", AppointmentSchema);
+const Appointment = mongoose.model('Appointment', appointmentSchema);
 
-export default Appointment;
+module.exports = Appointment;

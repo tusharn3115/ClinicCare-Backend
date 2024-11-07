@@ -11,7 +11,6 @@ cloudinary.config({
   api_secret: process.env.CLOUDINARY_API_SECRET,
 });
 import Service from "../models/Services.model.js";
-import Appointment from "../models/Appointment.model.js";
 
 const getPublicIdFromUrl = (url) => {
   const urlParts = url.split("/");
@@ -842,7 +841,6 @@ export const deleteClinicApi = asyncHandler(async (req, res) => {
         const publicId = getPublicIdFromUrl(photoUrl);
         try {
           const deleteResponse = await cloudinary.uploader.destroy(publicId, { resource_type: "image" });
-          console.log("Delete response:", deleteResponse);
         } catch (error) {
           console.error("Error during deletion:", error);
         }

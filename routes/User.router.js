@@ -2,7 +2,8 @@ import { Router } from "express";
 import { validationResult } from "express-validator";
 import { userRegisterValidation } from "../validators/User.validator.js";
 import { upload } from "../middlewares/multer.middleware.js";
-import { userRegisterApi, verifyUserEmailApi } from "../controllers/User.controller.js";
+import { getPlatformFeeApi, getServiceByIdApi, userRegisterApi, verifyUserEmailApi } from "../controllers/User.controller.js";
+import { UserVerifyMiddleware } from "../middlewares/UserVerify.middleware.js";
 
 const router = Router();
 
@@ -29,5 +30,7 @@ router.route("/create-account").post(
 );
 
 router.get("/verify-user-email", verifyUserEmailApi);
+router.get("/service/get-service-by-id/:id", UserVerifyMiddleware,getServiceByIdApi);
+router.get("/service/get-platform-fee", UserVerifyMiddleware,getPlatformFeeApi);
 
 export default router;

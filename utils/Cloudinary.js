@@ -29,8 +29,7 @@ export const uploadOnCloudinary = async (localFilePath) => {
   const fileWithUniqueName = path.join(path.dirname(localFilePath), uniqueFilename);
 
   if (checkFileExists(fileWithUniqueName)) {
-    console.log(`File with the name ${uniqueFilename} already exists locally.`);
-    return { statusCode: 409, message: `File with the name ${uniqueFilename} already exists locally.` };
+   return { statusCode: 409, message: `File with the name ${uniqueFilename} already exists locally.` };
   }
 
   try {

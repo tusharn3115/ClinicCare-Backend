@@ -125,13 +125,11 @@ export const resetPasswordApi = async (req, res) => {
       });
     }
 
-    // Hash the new password and update user info
     user.password = password; // Hash the new password
     user.otp = null; // Clear OTP after successful password reset
     user.expiredOtpAt = null; // Clear OTP expiration time
     await user.save();
 
-    // Optionally, send a success email/notification after password reset
     await sendOtpEmailCommon(user, "reset-password-success");
 
     return res.status(200).json({
@@ -139,7 +137,6 @@ export const resetPasswordApi = async (req, res) => {
       message: "Password has been reset successfully.",
     });
   } catch (error) {
-    console.log(error);
     return res.status(500).json({
       success: false,
       message: "Server error.",

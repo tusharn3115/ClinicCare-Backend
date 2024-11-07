@@ -293,7 +293,6 @@ export const createAdminAccountPermissionApi = async (req, res) => {
       email: admin.email,
     });
   } catch (error) {
-    console.log(error);
     // Catch and return server error
     return res.status(500).json({
       email,
@@ -873,7 +872,7 @@ export const getAllDoctorApi = asyncHandler(async (req, res) => {
       .limit(limit) // Limit the number of records per page
       .exec();
 
-    console.log(allDoctors);
+   
 
     return res.status(200).json({
       success: true,
@@ -903,7 +902,7 @@ export const getDoctorByIdAdminApi = asyncHandler(async (req, res) => {
   try {
     // Extracting the ID from the request parameters
     let { id } = req.params;
-    console.log("Received ID:", id);
+
 
     // Sanitize the ID by removing any unwanted characters (like %7D)
     id = id.replace(/%7D$/, ""); // This will remove the trailing %7D if it exists
