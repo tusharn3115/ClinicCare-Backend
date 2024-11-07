@@ -7,7 +7,7 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { userVerificationTemplate } from "../utils/EmailTemplate/OtpTemplateTheme.js";
 import { sendEmail } from "../utils/SendEmail.js";
 import Service from "../models/Services.model.js";
-
+import mongoose from "mongoose";
 export const requestPasswordResetOtpApi = async (req, res) => {
   const { email } = req.body;
 
@@ -583,6 +583,135 @@ export const getRandomOurDoctorApi = asyncHandler(async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Error fetching random services.",
+      error: error.message,
+    });
+  }
+});
+
+export const getDoctorServicesByIdApi = asyncHandler(async (req, res) => {
+  try {
+    const doctorId = req.params.id;
+
+    // Fetch services based on the provided doctorId from the Service collection
+    const doctorServices = await Service.aggregate([
+      { $match: { doctorId: new mongoose.Types.ObjectId(doctorId) } },
+      {
+        $lookup: {
+          from: "clinics", // Assuming the 'clinics' collection is used for clinic data
+          localField: "clinicId", // Clinic ID in the service collection
+          foreignField: "_id", // Clinic _id in the clinic collection
+          as: "clinicInfo",
+        },
+      },
+      {
+        $lookup: {
+          from: "doctors", // Assuming the 'doctors' collection is used for doctor data
+          localField: "doctorId",
+          foreignField: "_id",
+          as: "doctorInfo",
+        },
+      },
+      {
+        $unwind: "$doctorInfo", // Unwinds the doctorInfo to make it easier to project later
+      },
+      {
+        $group: {
+          _id: "$doctorId",
+          services: {
+            $push: {
+              serviceId: "$_id", // Include the service _id here
+              treatmentName: "$treatmentName",
+              specialty: "$specialty",
+              fees: "$fees",
+              description: "$description",
+              duration: "$duration",
+            },
+          },
+          clinicInfo: { $addToSet: "$clinicInfo" }, // Ensures unique clinics only
+          doctorInfo: { $first: "$doctorInfo" },
+        },
+      },
+      {
+        $project: {
+          _id: 1,
+          services: 1,
+          clinicInfo: {
+            name: 1,
+            address: 1,
+            lat: 1,
+            long: 1,
+            city: 1,
+            state: 1,
+            country: 1,
+            clinicPhotos: 1,
+            workPhotos: 1,
+            day: 1,
+          },
+          "doctorInfo.name": 1,
+          "doctorInfo.specialization": 1,
+          "doctorInfo.experience": 1,
+          "doctorInfo.degree": 1,
+          "doctorInfo.profileUrl": 1,
+          "doctorInfo.highlights": 1,
+          "doctorInfo.hobbies": 1,
+        },
+      },
+    ]);
+
+    // If there are no services found, we want to still return the clinics linked to this doctor.
+    if (doctorServices.length === 0) {
+      const clinics = await Clinic.aggregate([
+        { $match: { doctorId: new mongoose.Types.ObjectId(doctorId) } },
+        {
+          $lookup: {
+            from: "services",
+            localField: "_id", // Match clinic _id with the clinicId in services
+            foreignField: "clinicId",
+            as: "associatedServices",
+          },
+        },
+        {
+          $project: {
+            name: 1,
+            address: 1,
+            lat: 1,
+            long: 1,
+            city: 1,
+            state: 1,
+            country: 1,
+            clinicPhotos: 1,
+            workPhotos: 1,
+            day: 1,
+            associatedServices: { $size: "$associatedServices" }, // Add a field to show the number of services associated with each clinic
+          },
+        },
+      ]);
+
+      if (clinics.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: "No clinics found for this doctor.",
+          data: [],
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: "Clinics retrieved successfully with no associated services.",
+        data: { clinics },
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Doctor services retrieved successfully.",
+      data: doctorServices[0], // Return the doctor services including the clinic info
+    });
+  } catch (error) {
+    console.error("Error fetching doctor services: ", error);
+    return res.status(500).json({
+      success: false,
+      message: "Error fetching doctor services.",
       error: error.message,
     });
   }
