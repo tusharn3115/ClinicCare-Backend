@@ -2,6 +2,7 @@ import { sendOtpEmailCommon } from "../handlers/Common.handler.js";
 import Admin from "../models/Admin.model.js";
 import Doctor from "../models/Doctor.model.js";
 import User from "../models/User.model.js";
+import Clinic from "../models/Clinic.model.js";
 import jwt from "jsonwebtoken";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { userVerificationTemplate } from "../utils/EmailTemplate/OtpTemplateTheme.js";
@@ -712,6 +713,406 @@ export const getDoctorServicesByIdApi = asyncHandler(async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Error fetching doctor services.",
+      error: error.message,
+    });
+  }
+});
+
+// find doctor api
+export const getUniqueCitiesApi = asyncHandler(async (req, res) => {
+  try {
+    // Aggregate query to get unique cities from the Clinic collection
+    const uniqueCities = await Clinic.aggregate([
+      {
+        $group: {
+          _id: null,
+          cities: { $addToSet: "$city" }, // Get distinct cities
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          cities: { $sortArray: { input: "$cities", sortBy: 1 } }, // Sort cities in ascending order
+        },
+      },
+    ]);
+
+    // Check if cities are found
+    if (uniqueCities.length === 0 || uniqueCities[0].cities.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "No unique cities found in the clinic collection.",
+        data: [],
+      });
+    }
+
+    // Fetch 10 random doctors with services, ensuring no duplicates
+    const randomDoctors = await Doctor.aggregate([
+      { $sample: { size: 10 } }, // Get 10 random doctors
+      {
+        $lookup: {
+          from: "services", // Lookup services related to the doctor
+          localField: "_id", // Match doctor _id with service doctorId
+          foreignField: "doctorId", // In the Service collection, doctorId refers to _id
+          as: "services", // Store the associated services
+        },
+      },
+      { $match: { "services.0": { $exists: true } } }, // Only doctors that have associated services
+      {
+        $lookup: {
+          from: "clinics", // Lookup clinic data for each doctor via the service's clinicId
+          localField: "services.clinicId", // Use the clinicId from services collection
+          foreignField: "_id",
+          as: "clinic", // Add clinic details to doctor
+        },
+      },
+      { $unwind: "$clinic" }, // Flatten the clinic array to get single clinic data
+      {
+        $project: {
+          _id: 1,
+          name: 1, // Keep the original 'name' field
+          profileUrl: 1,
+          experience: 1,
+          specialization: 1,
+          highlights: 1,
+          hobbies: 1,
+          clinic: { name: 1, state: 1, city: 1, country: 1, address: 1 }, // Include complete clinic details
+          services: {
+            treatmentName: 1,
+            specialty: 1, // Include services and specialty
+          },
+        },
+      },
+    ]);
+
+    // Check if no doctors are found
+    if (randomDoctors.length === 0) {
+      return res.status(200).json({
+        success: true,
+        message: "Unique cities retrieved successfully. No doctors found with services.",
+        data: {
+          cities: uniqueCities[0].cities,
+          doctors: [],
+        },
+      });
+    }
+
+    // Remove duplicates and ensure unique doctor data
+    const uniqueDoctorsSet = new Set();
+    const uniqueDoctors = [];
+
+    randomDoctors.forEach((doctor) => {
+      const doctorId = doctor._id.toString();
+
+      if (!uniqueDoctorsSet.has(doctorId)) {
+        uniqueDoctorsSet.add(doctorId); // Ensure no duplicate doctors
+
+        uniqueDoctors.push({
+          doctorId: doctor._id,
+          doctorName: doctor.name, // Rename 'name' to 'doctorName' in the response
+          highlights: doctor.highlights || [],
+          hobbies: doctor.hobbies || [],
+          specialization: doctor.specialization || "N/A",
+          clinic: {
+            name: doctor.clinic.name,
+            state: doctor.clinic.state,
+            city: doctor.clinic.city,
+            country: doctor.clinic.country,
+            address: doctor.clinic.address,
+          },
+          experience: doctor.experience || 0,
+          profileUrl: doctor.profileUrl || "",
+          treatmentName: doctor.services.length > 0 ? doctor.services[0].treatmentName : "N/A",
+          specialty: doctor.services.length > 0 ? doctor.services[0].specialty : "N/A",
+        });
+      }
+    });
+
+    // Return unique cities and doctor data
+    return res.status(200).json({
+      success: true,
+      message: "Unique cities and random doctors retrieved successfully.",
+      data: {
+        cities: uniqueCities[0].cities,
+        doctors: uniqueDoctors, // The doctorName is included here
+      },
+    });
+  } catch (error) {
+    console.error("Error fetching unique cities and random doctors:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Error fetching data.",
+      error: error.message,
+    });
+  }
+});
+
+export const getTreatmentNamesByCityApi = asyncHandler(async (req, res) => {
+  const { city } = req.params;
+
+  try {
+    // Fetch treatments and their associated services (doctor and clinic information)
+    const treatments = await Service.aggregate([
+      {
+        $lookup: {
+          from: "clinics", // Join with clinics collection
+          localField: "clinicId",
+          foreignField: "_id",
+          as: "clinicInfo",
+        },
+      },
+      {
+        $lookup: {
+          from: "doctors", // Join with doctors collection
+          localField: "doctorId",
+          foreignField: "_id",
+          as: "doctorInfo",
+        },
+      },
+      { $match: { "clinicInfo.city": city } }, // Filter by city
+      { $group: { _id: "$treatmentName", services: { $push: "$$ROOT" } } }, // Group by treatmentName and keep associated services
+      { $sort: { _id: 1 } }, // Sort treatment names in ascending order
+    ]);
+
+    // If no treatments are found, return an empty response
+    if (treatments.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "No treatments found for the provided city.",
+        data: {
+          treatments: [],
+          doctors: [],
+        },
+      });
+    }
+
+    // Get unique treatment names
+    const treatmentNames = treatments.map((treatment) => treatment._id);
+
+    // Set to track unique doctor IDs and avoid duplicate doctors
+    const uniqueDoctorsSet = new Set();
+    const doctors = [];
+
+    // Get the list of doctors associated with each treatment, ensuring no duplicates
+    treatments.forEach((treatment) => {
+      treatment.services.forEach((service) => {
+        service.doctorInfo.forEach((doctor) => {
+          if (!uniqueDoctorsSet.has(doctor._id.toString())) {
+            uniqueDoctorsSet.add(doctor._id.toString()); // Add doctor ID to the set
+            doctors.push({
+              doctorId: doctor._id, // Doctor's ID
+              doctorName: doctor.name, // Doctor's name
+              highlights: doctor.highlights, // Doctor's highlights
+              hobbies: doctor.hobbies, // Doctor's hobbies
+              specialization: doctor.specialization, // Doctor's specialization
+              clinic: {
+                name: service.clinicInfo[0]?.name || "Unknown Clinic", // Clinic name
+                state: service.clinicInfo[0]?.state || "Unknown State", // Clinic state
+                city: service.clinicInfo[0]?.city || "Unknown City", // Clinic city
+                country: service.clinicInfo[0]?.country || "Unknown Country", // Clinic country
+                address: service.clinicInfo[0]?.address || "Unknown Address", // Clinic address
+              },
+              experience: doctor.experience, // Doctor's experience
+              profileUrl: doctor.profileUrl, // Doctor's profile URL
+              treatmentName: service.treatmentName, // Treatment name from Service
+              specialty: service.specialty, // Specialty from Service
+            });
+          }
+        });
+      });
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Treatment names and doctor details retrieved successfully.",
+      data: {
+        treatments: treatmentNames, // List of treatment names
+        doctors: doctors, // List of unique doctors with details
+      },
+    });
+  } catch (error) {
+    console.error("Error fetching treatments and doctor details:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Error fetching doctor details.",
+      error: error.message,
+    });
+  }
+});
+
+export const getSpecialtiesByTreatmentApi = asyncHandler(async (req, res) => {
+  const { city, treatmentName } = req.params;
+
+  try {
+    // Aggregate services with clinic and doctor details
+    const specialties = await Service.aggregate([
+      {
+        $lookup: {
+          from: "clinics",
+          localField: "clinicId",
+          foreignField: "_id",
+          as: "clinicInfo",
+        },
+      },
+      {
+        $lookup: {
+          from: "doctors",
+          localField: "doctorId",
+          foreignField: "_id",
+          as: "doctorInfo",
+        },
+      },
+      { $match: { "clinicInfo.city": city, treatmentName } }, // Filter by city and treatment name
+      { $group: { _id: "$specialty", services: { $push: "$$ROOT" } } }, // Group by specialty and keep all services
+      { $sort: { _id: 1 } }, // Sort specialties in ascending order
+    ]);
+
+    // If no specialties are found, return an empty response
+    if (specialties.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "No specialties found for the provided treatment in the city.",
+        data: {
+          specialties: [],
+          doctors: [],
+        },
+      });
+    }
+
+    // Set to track unique doctor IDs and avoid duplicate doctors
+    const uniqueDoctorsSet = new Set();
+    const doctors = [];
+
+    // Get the list of doctors associated with each specialty, ensuring no duplicates
+    specialties.forEach((specialty) => {
+      specialty.services.forEach((service) => {
+        service.doctorInfo.forEach((doctor) => {
+          if (!uniqueDoctorsSet.has(doctor._id.toString())) {
+            uniqueDoctorsSet.add(doctor._id.toString()); // Add doctor ID to the set
+            doctors.push({
+              doctorId: doctor._id, // Doctor's ID
+              doctorName: doctor.name, // Doctor's name
+              highlights: doctor.highlights, // Doctor's highlights
+              hobbies: doctor.hobbies, // Doctor's hobbies
+              specialization: doctor.specialization, // Doctor's specialization
+              clinic: {
+                name: service.clinicInfo[0]?.name || "Unknown Clinic", // Clinic name
+                state: service.clinicInfo[0]?.state || "Unknown State", // Clinic state
+                city: service.clinicInfo[0]?.city || "Unknown City", // Clinic city
+                country: service.clinicInfo[0]?.country || "Unknown Country", // Clinic country
+                address: service.clinicInfo[0]?.address || "Unknown Address", // Clinic address
+              },
+              experience: doctor.experience, // Doctor's experience
+              profileUrl: doctor.profileUrl, // Doctor's profile URL
+              treatmentName: service.treatmentName, // Treatment name from Service
+              specialty: service.specialty, // Specialty from Service
+            });
+          }
+        });
+      });
+    });
+
+    // Extract specialties in sorted order
+    const specialtyNames = specialties.map((specialty) => specialty._id);
+
+    return res.status(200).json({
+      success: true,
+      message: "Specialties and doctor details retrieved successfully.",
+      data: {
+        specialties: specialtyNames, // List of specialties
+        doctors: doctors, // List of unique doctors with details
+      },
+    });
+  } catch (error) {
+    console.error("Error fetching specialties and doctor details:", error);
+    res.status(500).json({
+      success: false,
+      message: "Error fetching specialties and doctor details.",
+      error: error.message,
+    });
+  }
+});
+
+export const getDoctorsByCityTreatmentAndSpecialtyApi = asyncHandler(async (req, res) => {
+  const { city, treatmentName, specialty } = req.params;
+
+  try {
+    // Aggregate services with clinic and doctor details based on the city, treatmentName, and specialty
+    const doctorsList = await Service.aggregate([
+      {
+        $lookup: {
+          from: "clinics",
+          localField: "clinicId",
+          foreignField: "_id",
+          as: "clinicInfo",
+        },
+      },
+      {
+        $lookup: {
+          from: "doctors",
+          localField: "doctorId",
+          foreignField: "_id",
+          as: "doctorInfo",
+        },
+      },
+      {
+        $match: {
+          "clinicInfo.city": city, // Filter by city
+          treatmentName, // Filter by treatment name
+          specialty, // Filter by specialty
+        },
+      },
+      {
+        $group: {
+          _id: "$doctorId", // Group by doctorId to avoid duplicates
+          doctorDetails: { $first: "$doctorInfo" }, // Get the first doctor info in the group
+          clinicDetails: { $first: "$clinicInfo" }, // Get the first clinic info in the group
+          treatmentName: { $first: "$treatmentName" }, // Include treatment name
+          specialty: { $first: "$specialty" }, // Include specialty
+        },
+      },
+      { $sort: { _id: 1 } }, // Sort by doctor ID in ascending order
+    ]);
+
+    // If no doctors are found, return an empty response
+    if (doctorsList.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "No doctors found for the provided city, treatment, and specialty.",
+        data: [],
+      });
+    }
+
+    // Extract doctor details from the aggregation results
+    const doctors = doctorsList.map((doctor) => ({
+      doctorId: doctor._id,
+      doctorName: doctor.doctorDetails[0]?.name || "Unknown Doctor", // Doctor's name
+      highlights: doctor.doctorDetails[0]?.highlights || "No highlights", // Doctor's highlights
+      hobbies: doctor.doctorDetails[0]?.hobbies || "No hobbies listed", // Doctor's hobbies
+      specialization: doctor.doctorDetails[0]?.specialization || "No specialization", // Doctor's specialization
+      clinic: {
+        name: doctor.clinicDetails[0]?.name || "Unknown Clinic", // Clinic name
+        state: doctor.clinicDetails[0]?.state || "Unknown State", // Clinic state
+        city: doctor.clinicDetails[0]?.city || "Unknown City", // Clinic city
+        country: doctor.clinicDetails[0]?.country || "Unknown Country", // Clinic country
+        address: doctor.clinicDetails[0]?.address || "Unknown Address", // Clinic address
+      },
+      experience: doctor.doctorDetails[0]?.experience || "No experience listed", // Doctor's experience
+      profileUrl: doctor.doctorDetails[0]?.profileUrl || "No profile URL", // Doctor's profile URL
+      treatmentName: doctor.treatmentName, // Treatment name
+      specialty: doctor.specialty, // Specialty
+    }));
+
+    return res.status(200).json({
+      success: true,
+      message: "Doctors retrieved successfully.",
+      data: doctors,
+    });
+  } catch (error) {
+    console.error("Error fetching doctors:", error);
+    res.status(500).json({
+      success: false,
+      message: "Error fetching doctors.",
       error: error.message,
     });
   }

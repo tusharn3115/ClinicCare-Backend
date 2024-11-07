@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { validationResult } from "express-validator";
 import { forgetPasswordRequestOtp, loginOtpVerifyValidation, loginValidation, OtpVerificationValidation } from "../validators/Common.validator.js";
-import {  getDoctorServicesByIdApi, getRandomOurDoctorApi, LoginApi, requestPasswordResetOtpApi, resetPasswordApi, searchOurDoctorApi, verifyOtpForLoginApi } from "../controllers/Common.controller.js";
+import {  getDoctorsByCityTreatmentAndSpecialtyApi, getDoctorServicesByIdApi, getRandomOurDoctorApi, getSpecialtiesByTreatmentApi, getTreatmentNamesByCityApi, getUniqueCitiesApi, LoginApi, requestPasswordResetOtpApi, resetPasswordApi, searchOurDoctorApi, verifyOtpForLoginApi } from "../controllers/Common.controller.js";
 const router = Router();
 
 router.route("/login").post(
@@ -53,5 +53,9 @@ router.route("/forgot-password/verify-otp").patch(
 router.route("/our-doctor/:search").get(searchOurDoctorApi);
 router.route("/our-doctor").get(getRandomOurDoctorApi);
 router.route("/get-doctor-details/:id").get(getDoctorServicesByIdApi);
+router.route("/get-cities").get(getUniqueCitiesApi);
+router.route("/get-treatment-by-city/:city").get(getTreatmentNamesByCityApi);
+router.route("/get-specialties-by-treatment/:city/:treatmentName").get(getSpecialtiesByTreatmentApi);
+router.route("/get-doctors-by-city-treatment-specialty/:city/:treatmentName/:specialty").get(getDoctorsByCityTreatmentAndSpecialtyApi);
 
 export default router;
