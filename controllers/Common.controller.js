@@ -442,6 +442,7 @@ export const searchOurDoctorApi = asyncHandler(async (req, res) => {
         success: true,
         message: "20 Random services retrieved successfully.",
         data: services.map((service) => ({
+          serviceId: service._id, // Add serviceId here
           _id: service.doctorId._id,
           treatmentName: service.treatmentName,
           specialty: service.specialty,
@@ -480,6 +481,7 @@ export const searchOurDoctorApi = asyncHandler(async (req, res) => {
       success: true,
       message: "Services retrieved successfully.",
       data: filteredServices.map((service) => ({
+        serviceId: service._id, // Add serviceId here
         _id: service.doctorId._id,
         treatmentName: service.treatmentName,
         specialty: service.specialty,
@@ -512,6 +514,7 @@ export const searchOurDoctorApi = asyncHandler(async (req, res) => {
   }
 });
 
+
 export const getRandomOurDoctorApi = asyncHandler(async (req, res) => {
   try {
     // Fetch 20 random records from the Service collection
@@ -543,11 +546,13 @@ export const getRandomOurDoctorApi = asyncHandler(async (req, res) => {
           specialty: { $first: "$specialty" },
           clinicInfo: { $first: "$clinicId" }, // Take the first occurrence of the clinic data
           doctorInfo: { $first: "$doctorId" }, // Take the first occurrence of the doctor data
+          serviceId: { $first: "$_id" }, // Include the serviceId from the Service collection
         },
       },
       {
         $project: {
           _id: 1,
+          serviceId: 1, // Include serviceId in the response
           treatmentName: 1,
           specialty: 1,
           "clinicInfo.name": 1,
@@ -780,6 +785,7 @@ export const getUniqueCitiesApi = asyncHandler(async (req, res) => {
           services: {
             treatmentName: 1,
             specialty: 1, // Include services and specialty
+            serviceId: { $arrayElemAt: ["$services._id", 0] }, // Get the first serviceId from the services array
           },
         },
       },
@@ -824,6 +830,7 @@ export const getUniqueCitiesApi = asyncHandler(async (req, res) => {
           profileUrl: doctor.profileUrl || "",
           treatmentName: doctor.services.length > 0 ? doctor.services[0].treatmentName : "N/A",
           specialty: doctor.services.length > 0 ? doctor.services[0].specialty : "N/A",
+          serviceId: doctor.services.length > 0 ? doctor.services[0].serviceId : "N/A", // Return only first serviceId
         });
       }
     });
@@ -846,6 +853,8 @@ export const getUniqueCitiesApi = asyncHandler(async (req, res) => {
     });
   }
 });
+
+
 
 export const getTreatmentNamesByCityApi = asyncHandler(async (req, res) => {
   const { city } = req.params;
@@ -916,6 +925,7 @@ export const getTreatmentNamesByCityApi = asyncHandler(async (req, res) => {
               profileUrl: doctor.profileUrl, // Doctor's profile URL
               treatmentName: service.treatmentName, // Treatment name from Service
               specialty: service.specialty, // Specialty from Service
+              serviceId: service._id, // Service ID from Service collection
             });
           }
         });
@@ -1006,6 +1016,7 @@ export const getSpecialtiesByTreatmentApi = asyncHandler(async (req, res) => {
               profileUrl: doctor.profileUrl, // Doctor's profile URL
               treatmentName: service.treatmentName, // Treatment name from Service
               specialty: service.specialty, // Specialty from Service
+              serviceId: service._id, // Service ID from Service collection
             });
           }
         });
@@ -1032,6 +1043,7 @@ export const getSpecialtiesByTreatmentApi = asyncHandler(async (req, res) => {
     });
   }
 });
+
 
 export const getDoctorsByCityTreatmentAndSpecialtyApi = asyncHandler(async (req, res) => {
   const { city, treatmentName, specialty } = req.params;
@@ -1069,6 +1081,7 @@ export const getDoctorsByCityTreatmentAndSpecialtyApi = asyncHandler(async (req,
           clinicDetails: { $first: "$clinicInfo" }, // Get the first clinic info in the group
           treatmentName: { $first: "$treatmentName" }, // Include treatment name
           specialty: { $first: "$specialty" }, // Include specialty
+          serviceId: { $first: "$_id" }, // Include the service ID
         },
       },
       { $sort: { _id: 1 } }, // Sort by doctor ID in ascending order
@@ -1101,6 +1114,7 @@ export const getDoctorsByCityTreatmentAndSpecialtyApi = asyncHandler(async (req,
       profileUrl: doctor.doctorDetails[0]?.profileUrl || "No profile URL", // Doctor's profile URL
       treatmentName: doctor.treatmentName, // Treatment name
       specialty: doctor.specialty, // Specialty
+      serviceId: doctor.serviceId, // Service ID from the Service collection
     }));
 
     return res.status(200).json({

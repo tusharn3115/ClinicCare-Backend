@@ -1,7 +1,19 @@
 import { Router } from "express";
 import { validationResult } from "express-validator";
 import { forgetPasswordRequestOtp, loginOtpVerifyValidation, loginValidation, OtpVerificationValidation } from "../validators/Common.validator.js";
-import {  getDoctorsByCityTreatmentAndSpecialtyApi, getDoctorServicesByIdApi, getRandomOurDoctorApi, getSpecialtiesByTreatmentApi, getTreatmentNamesByCityApi, getUniqueCitiesApi, LoginApi, requestPasswordResetOtpApi, resetPasswordApi, searchOurDoctorApi, verifyOtpForLoginApi } from "../controllers/Common.controller.js";
+import {
+  getDoctorsByCityTreatmentAndSpecialtyApi,
+  getDoctorServicesByIdApi,
+  getRandomOurDoctorApi,
+  getSpecialtiesByTreatmentApi,
+  getTreatmentNamesByCityApi,
+  getUniqueCitiesApi,
+  LoginApi,
+  requestPasswordResetOtpApi,
+  resetPasswordApi,
+  searchOurDoctorApi,
+  verifyOtpForLoginApi,
+} from "../controllers/Common.controller.js";
 const router = Router();
 
 router.route("/login").post(
