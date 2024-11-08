@@ -1,48 +1,71 @@
-const mongoose = require('mongoose');
+const mongoose = require("mongoose");
 
 const appointmentSchema = new mongoose.Schema(
   {
     userId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'User',
-      required: true
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
+    clinicId: {
+      type: Schema.Types.ObjectId,
+      ref: "Clinic",
+      required: true,
     },
     doctorId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'Doctor',
-      required: true
+      type: Schema.Types.ObjectId,
+      ref: "Doctor",
+      required: true,
     },
     serviceId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'Service',
-      required: true
+      type: Schema.Types.ObjectId,
+      ref: "Service",
+      required: true,
+    },
+    service: {
+      treatmentName: {
+        type: String,
+        required: true,
+      },
+      fees: {
+        type: Number,
+        required: true,
+      },
+      duration: {
+        type: Number,
+        required: true,
+      },
+      specialty: {
+        type: String,
+        required: true,
+      },
     },
     appointmentDate: {
       type: Date,
-      required: true
+      required: true,
     },
     appointmentTime: {
       type: String,
-      required: true
+      required: true,
     },
-    duration: {
+    appointmentDuration: {
       type: String,
-      enum: ['15 min', '30 min', '45 min', '1 hour'],
-      required: true
+      enum: ["15 min", "30 min", "45 min", "1 hour"],
+      required: true,
     },
     status: {
       type: String,
-      enum: ['pending', 'confirmed', 'completed', 'canceled'],
-      default: 'pending'
+      enum: ["pending", "confirmed", "completed", "canceled"],
+      default: "pending",
     },
     timestamp: {
       type: Date,
-      default: Date.now
-    }
+      default: Date.now,
+    },
   },
   { timestamps: true }
 );
 
-const Appointment = mongoose.model('Appointment', appointmentSchema);
+const Appointment = mongoose.model("Appointment", appointmentSchema);
 
 module.exports = Appointment;
