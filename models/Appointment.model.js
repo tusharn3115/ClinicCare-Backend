@@ -52,7 +52,6 @@ const appointmentSchema = new Schema(
     },
     appointmentDuration: {
       type: String,
-      enum: ["15 min", "30 min", "45 min", "1 hour"],
       required: true,
     },
     status: {
