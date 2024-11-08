@@ -15,12 +15,11 @@ export const userAppointmentTempValidation = [
       return true;
     }),
 
-  // Validate selectedTime
   body("selectedTime")
     .isString()
     .withMessage("Selected time must be a valid string.")
-    .matches(/^([0-9]{2}):([0-9]{2}) (am|pm)$/)
-    .withMessage("Selected time must be in hh:mm am/pm format.")
+    .matches(/^([0-9]{2}):([0-9]{2})\s?(am|AM|Am|pm|PM|Pm)$/)
+    .withMessage("Selected time must be in hh:mm am/pm format, with am/pm in any case.")
     .custom((value, { req }) => {
       const { selectedDate } = req.body;
       const selectedDateTime = new Date(`${selectedDate}T${value}`);
