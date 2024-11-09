@@ -16,7 +16,12 @@ const patientSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
-   
+    transactionId: {
+      type: Schema.Types.ObjectId,  // Reference to the Transaction schema
+      ref: "Transaction",  // Link to the Transaction model
+      required: true,
+      index: true,
+    },
   },
   { timestamps: true }
 );

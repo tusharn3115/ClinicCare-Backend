@@ -81,11 +81,6 @@ export const getAvailableTimeSlotApi = async (req, res) => {
   }
 };
 
-
-
-
-
-
 export const bookAppointmentTempApi = async (req, res) => {
   const { selectedDate, selectedTime, serviceId } = req.body;
 
@@ -120,7 +115,7 @@ export const bookAppointmentTempApi = async (req, res) => {
     // Check if clinic is open on the selected date
     const dateObj = new Date(selectedDate);
     const dayOfWeek = dateObj.toLocaleString("en-US", { weekday: "long" }).toLowerCase();
-    const clinicDay = clinic.day.find(day => day.name.toLowerCase() === dayOfWeek);
+    const clinicDay = clinic.day.find((day) => day.name.toLowerCase() === dayOfWeek);
 
     if (!clinicDay || clinicDay.status !== "open") {
       return res.status(400).json({ status: false, message: "Clinic is closed on the selected date" });
@@ -129,8 +124,8 @@ export const bookAppointmentTempApi = async (req, res) => {
     // Validate time within operating hours
     const startTime = new Date(`${selectedDate} ${clinicDay.openingTime}`);
     const endTime = new Date(`${selectedDate} ${clinicDay.closingTime}`);
-    const appointmentTime = new Date(`${selectedDate} ${selectedTime}`);
-    
+    const appointmentTime = new Date(`${selectedDate} ${selectedTime.toLowerCase()}`);
+
     if (appointmentTime < startTime || appointmentTime > endTime) {
       return res.status(400).json({ status: false, message: "Selected time is outside clinic's operating hours" });
     }
@@ -141,31 +136,28 @@ export const bookAppointmentTempApi = async (req, res) => {
       return res.status(400).json({ status: false, message: "Selected time is in the past" });
     }
 
-    // Check if max number of bookings for the time slot is reached
     const existingAppointments = await AppointmentTemp.find({
       clinicId,
       serviceId,
       appointmentDate: selectedDate,
-      appointmentTime: selectedTime,
+      appointmentTime: selectedTime.toLowerCase(),
     });
 
-    // Ensure no existing booked appointments for this service and time
     const appointmentCheck = await Appointment.findOne({
       clinicId,
       serviceId,
       appointmentDate: selectedDate,
-      appointmentTime: selectedTime,
+      appointmentTime: selectedTime.toLowerCase(),
     });
 
     if (appointmentCheck) {
-      return res.status(400).json({ status: false, message: "This service is already booked for this date and time" });
+      return res.status(400).json({ status: false, message: "This service is already booked for this date and time by you" });
     }
 
     if (existingAppointments.length >= 3) {
       return res.status(400).json({ status: false, message: "Time slot is fully booked" });
     }
 
-    // Check if user already has a temporary appointment
     const existingAppointment = await AppointmentTemp.findOne({
       userId: req.user._id,
     });
@@ -183,7 +175,7 @@ export const bookAppointmentTempApi = async (req, res) => {
         platformFee,
       };
       existingAppointment.appointmentDate = selectedDate;
-      existingAppointment.appointmentTime = selectedTime;
+      existingAppointment.appointmentTime = selectedTime.toLowerCase();
       existingAppointment.appointmentDuration = duration;
       existingAppointment.status = "pending";
 
@@ -210,7 +202,7 @@ export const bookAppointmentTempApi = async (req, res) => {
           platformFee,
         },
         appointmentDate: selectedDate,
-        appointmentTime: selectedTime,
+        appointmentTime: selectedTime.toLowerCase(),
         appointmentDuration: duration,
         status: "pending",
       });

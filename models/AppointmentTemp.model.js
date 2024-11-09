@@ -47,7 +47,7 @@ const appointmentTempSchema = new Schema(
       },
     },
     appointmentDate: {
-      type: Date,
+      type: String,
       required: true,
     },
     appointmentTime: {

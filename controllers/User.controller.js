@@ -203,3 +203,26 @@ export const getPlatformFeeApi = async (req, res) => {
     res.status(500).json({ message: "Server error", success: false });
   }
 };
+
+export const getServicesByDoctorIdApi = async (req, res) => {
+  const { doctorId } = req.params;
+
+  try {
+    // Fetch services for the doctor by doctorId
+    const services = await Service.find({ doctorId }).populate("doctorId", "name").populate("clinicId", "name address city state country lat long").exec();
+
+    if (!services || services.length === 0) {
+      return res.status(404).json({ message: "No services found for this doctor" });
+    }
+
+    const doctorDetails = services[0].doctorId;
+
+    res.status(200).json({
+      data: { services, doctor: doctorDetails },
+      success: true,
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Server error" });
+  }
+};

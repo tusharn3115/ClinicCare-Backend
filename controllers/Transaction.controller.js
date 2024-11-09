@@ -1,9 +1,5 @@
-import { handleOtpGenerationAdmin, handleVerifiedAdmin, sendAdminCreateEmail, sendOtpEmailToDoctor } from "../handlers/Admin.handler.js";
-import Admin from "../models/Admin.model.js";
-import Doctor from "../models/Doctor.model.js";
+
 import User from "../models/User.model.js";
-import Clinic from "../models/Clinic.model.js";
-import Service from "../models/Services.model.js";
 import Appointment from "../models/Appointment.model.js";
 import AppointmentTemp from "../models/AppointmentTemp.model.js";
 import Transaction from "../models/Transaction.model.js";
@@ -88,6 +84,7 @@ export const createPaymentApi = async (req, res) => {
   }
 };
 
+
 export const verifyPaymentApi = async (req, res) => {
   try {
     const saltKey = process.env.PHONE_PAY_SALT_KEY;
@@ -162,11 +159,13 @@ export const verifyPaymentApi = async (req, res) => {
         },
       ];
 
-      await new Transaction(transactionData).save();
+      const transaction = await new Transaction(transactionData).save();
 
+      // Modify Patient creation to include transactionId reference
       const patient = new Patient({
         userId,
         appointmentId: appointment._id,
+        transactionId: transaction._id, // Store the transaction reference
       });
       await patient.save();
 
@@ -184,7 +183,15 @@ export const verifyPaymentApi = async (req, res) => {
         },
       ];
 
-      await new Transaction(transactionData).save();
+      const transaction = await new Transaction(transactionData).save();
+
+      // Modify Patient creation to include transactionId reference for failed payment
+      const patient = new Patient({
+        userId,
+        appointmentId: tempAppointment._id,
+        transactionId: transaction._id, // Store the transaction reference
+      });
+      await patient.save();
 
       await AppointmentTemp.findByIdAndDelete(appointmentId);
 
