@@ -39,7 +39,7 @@ export const createPaymentApi = async (req, res) => {
       name: user.name,
       email: user.email,
       amount: moneyAmount,
-      redirectUrl: `http://localhost:8000/api/v1/transaction/verify-payment/${transactionId}`, // Success URL
+      redirectUrl: `${process.env.BACKEND_URL}/api/v1/transaction/verify-payment/${transactionId}`, // Success URL
       redirectMode: "POST",
       mobileNumber: user.mobile,
       paymentInstrument: {
