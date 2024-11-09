@@ -10,8 +10,8 @@ import crypto from "crypto";
 import axios from "axios";
 // Youtube video=> https://www.youtube.com/watch?v=FNOKvGiFKR0
 export const createPaymentApi = async (req, res) => {
-  let saltKey = process.env.PHONE_PAY_SALT_KEY;
-  let merchant_id = process.env.PHONE_PAY_MERCHANT_ID;
+  let saltKey = "96434309-7796-489d-8924-ab56988a6076";
+  let merchant_id = "PGTESTPAYUAT86";
 
   const { MUID, transactionId, appointmentId } = req.body;
 
@@ -39,7 +39,7 @@ export const createPaymentApi = async (req, res) => {
       name: user.name,
       email: user.email,
       amount: moneyAmount,
-      redirectUrl: `${backendUrl}/api/v1/transaction/verify-payment/${transactionId}`, // Success URL
+      redirectUrl: `https://cliniccare.surajsingh.online/api/v1/transaction/verify-payment/${transactionId}`, // Success URL
       redirectMode: "POST",
       mobileNumber: user.mobile,
       paymentInstrument: {
@@ -54,7 +54,7 @@ export const createPaymentApi = async (req, res) => {
     const checkSum = sha256 + "###" + keyIndex;
 
     // const prod_URL="https://api.phonepe.com/apis/hermes/pg/v1/pay"
-    const prod_URL = process.env.PHONE_PAY_PROD_URL_CREATE;
+    const prod_URL = "https://api-preprod.phonepe.com/apis/pg-sandbox/pg/v1/pay";
     const option = {
       method: "POST",
       url: prod_URL,
@@ -87,8 +87,8 @@ export const createPaymentApi = async (req, res) => {
 
 export const verifyPaymentApi = async (req, res) => {
   try {
-    let saltKey = process.env.PHONE_PAY_SALT_KEY;
-    let merchant_id = process.env.PHONE_PAY_MERCHANT_ID;
+    let saltKey = "96434309-7796-489d-8924-ab56988a6076";
+    let merchant_id = "PGTESTPAYUAT86";
     // docs url=>    // https://developer.phonepe.com/v1/reference/check-status-api-1/
     const { merchantTransactionId } = req.params;
 
@@ -101,7 +101,7 @@ export const verifyPaymentApi = async (req, res) => {
     const checkSum = sha256 + "###" + keyIndex;
 
     const prod_URL_VERIFY = process.env.PHONE_PAY_PROD_URL_VERIFY;
-    const prod_URL = `${prod_URL_VERIFY}/${merchant_id}/${merchantTransactionId}`;
+    const prod_URL = `https://api-preprod.phonepe.com/apis/pg-sandbox/pg/v1/status/${merchant_id}/${merchantTransactionId}`;
     const option = {
       method: "get",
       url: prod_URL,
