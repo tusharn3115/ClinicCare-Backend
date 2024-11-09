@@ -31,7 +31,7 @@ export const createPaymentApi = async (req, res) => {
       return res.status(404).json({ status: false, error: "User not found" });
     }
     let moneyAmount = (appointment.service.fees + appointment.service.platformFee) * 100;
-
+    let backendUrl = "https://cliniccare.surajsingh.online";
     // creating phonePay payment
     const dataPayload = {
       merchantId: merchant_id,
@@ -39,7 +39,7 @@ export const createPaymentApi = async (req, res) => {
       name: user.name,
       email: user.email,
       amount: moneyAmount,
-      redirectUrl: `${process.env.BACKEND_URL}/api/v1/transaction/verify-payment/${transactionId}`, // Success URL
+      redirectUrl: `${backendUrl}/api/v1/transaction/verify-payment/${transactionId}`, // Success URL
       redirectMode: "POST",
       mobileNumber: user.mobile,
       paymentInstrument: {
@@ -116,10 +116,10 @@ export const verifyPaymentApi = async (req, res) => {
     await axios(option)
       .then((response) => {
         if (response.data.success) {
-          const url = `${process.env.FRONTEND_URL_MAIN}/user/payment-status-success/${merchantTransactionId}`;
+          const url = `https://clinic-care-three.vercel.app/user/payment-status-success/${merchantTransactionId}`;
           return res.redirect(url);
         } else {
-          const url = `${process.env.FRONTEND_URL_MAIN}/user/payment-status-failed/${merchantTransactionId}`;
+          const url = `https://clinic-care-three.vercel.app/user/payment-status-failed/${merchantTransactionId}`;
           return res.redirect(url);
         }
       })
