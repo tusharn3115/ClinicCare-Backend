@@ -6,6 +6,7 @@ import Clinic from "../models/Clinic.model.js";
 import Service from "../models/Services.model.js";
 import Appointment from "../models/Appointment.model.js";
 import AppointmentTemp from "../models/AppointmentTemp.model.js";
+import PlatformFee from "../models/PlatformFee.model.js";
 
 // return available time slot
 export const getAvailableTimeSlotApi = async (req, res) => {
@@ -95,7 +96,7 @@ export const bookAppointmentTempApi = async (req, res) => {
       return res.status(404).json({ status: false, error: "Service not found" });
     }
 
-    // Extract clinicId and doctorId from the service
+    // Extract clinicId, doctorId, duration, and platformFee from the service
     const { clinicId, doctorId, duration } = service;
 
     // Fetch the clinic details
@@ -109,6 +110,14 @@ export const bookAppointmentTempApi = async (req, res) => {
     if (!doctor) {
       return res.status(404).json({ status: false, error: "Doctor not found" });
     }
+
+    // Fetch the latest platform fee
+    const platformFeeData = await PlatformFee.findOne().sort({ createdAt: -1 }).limit(1);
+    if (!platformFeeData) {
+      return res.status(404).json({ status: false, error: "Platform fee not found" });
+    }
+
+    const platformFee = platformFeeData.fees;
 
     // Check if the clinic is open on the selected date
     const dateObj = new Date(selectedDate);
@@ -157,7 +166,7 @@ export const bookAppointmentTempApi = async (req, res) => {
       return res.status(400).json({ status: false, message: "Time slot is already fully booked" });
     }
 
-    // Create the appointment
+    // Create the appointment, including platformFee
     const newAppointment = new AppointmentTemp({
       userId: req.user._id,
       clinicId,
@@ -168,6 +177,7 @@ export const bookAppointmentTempApi = async (req, res) => {
         fees: service.fees,
         duration: service.duration,
         specialty: service.specialty,
+        platformFee,
       },
       appointmentDate: selectedDate,
       appointmentTime: selectedTime,
@@ -181,6 +191,7 @@ export const bookAppointmentTempApi = async (req, res) => {
       status: true,
       message: "Appointment booked successfully",
       appointmentId: newAppointment._id,
+      platformFee, // Return the platform fee in the response
     });
   } catch (error) {
     console.error(error);
