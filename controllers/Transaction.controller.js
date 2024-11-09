@@ -10,8 +10,9 @@ import AppointmentTemp from "../models/AppointmentTemp.model.js";
 import crypto from "crypto";
 import axios from "axios";
 export const createPaymentApi = async (req, res) => {
-  let saltKey = "96434309-7796-489d-8924-ab56988a6076";
-  let merchant_id = "PGTESTPAYUAT86";
+  let saltKey = process.env.PHONE_PAY_SALT_KEY;
+  let merchant_id = process.env.PHONE_PAY_MERCHANT_ID;
+
   const { MUID, transactionId, appointmentId } = req.body;
 
   // Ensure all required fields are provided
@@ -53,7 +54,7 @@ export const createPaymentApi = async (req, res) => {
     const checkSum = sha256 + "###" + keyIndex;
 
     // const prod_URL="https://api.phonepe.com/apis/hermes/pg/v1/pay"
-    const prod_URL = "https://api-preprod.phonepe.com/apis/pg-sandbox/pg/v1/pay";
+    const prod_URL = process.env.PHONE_PAY_PROD_URL_CREATE;
     const option = {
       method: "POST",
       url: prod_URL,
@@ -86,11 +87,11 @@ export const createPaymentApi = async (req, res) => {
 
 export const verifyPaymentApi = async (req, res) => {
   try {
-    let saltKey = "96434309-7796-489d-8924-ab56988a6076";
-    let merchant_id = "PGTESTPAYUAT86";
+    let saltKey = process.env.PHONE_PAY_SALT_KEY;
+    let merchant_id = process.env.PHONE_PAY_MERCHANT_ID;
     // docs url=>    // https://developer.phonepe.com/v1/reference/check-status-api-1/
     const { merchantTransactionId } = req.params;
-    console.log(merchantTransactionId);
+
     if (!merchantTransactionId) {
       return res.status(400).json({ status: false, error: "Missing Merchant TransactionId Id" });
     }
@@ -99,8 +100,8 @@ export const verifyPaymentApi = async (req, res) => {
     const sha256 = crypto.createHash("sha256").update(string).digest("hex");
     const checkSum = sha256 + "###" + keyIndex;
 
-    // const prod_URL="https://api.phonepe.com/apis/hermes/pg/v1/pay"
-    const prod_URL = `https://api-preprod.phonepe.com/apis/pg-sandbox/pg/v1/status/${merchant_id}/${merchantTransactionId}`;
+    const prod_URL_VERIFY = process.env.PHONE_PAY_PROD_URL_VERIFY;
+    const prod_URL = `${prod_URL_VERIFY}/${merchant_id}/${merchantTransactionId}`;
     const option = {
       method: "get",
       url: prod_URL,
@@ -115,10 +116,10 @@ export const verifyPaymentApi = async (req, res) => {
     await axios(option)
       .then((response) => {
         if (response.data.success) {
-          const url = `http://localhost:5173/user/payment-status-success/${merchantTransactionId}`;
+          const url = `${process.env.FRONTEND_URL}/user/payment-status-success/${merchantTransactionId}`;
           return res.redirect(url);
         } else {
-          const url = `http://localhost:5173/user/payment-status-failed/${merchantTransactionId}`;
+          const url = `${process.env.FRONTEND_URL}/user/payment-status-failed/${merchantTransactionId}`;
           return res.redirect(url);
         }
       })
