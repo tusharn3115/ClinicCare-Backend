@@ -40,7 +40,7 @@ export const createPaymentApi = async (req, res) => {
       name: user.name,
       email: user.email,
       amount: moneyAmount,
-      redirectUrl: `${backendUrl}/api/v1/transaction/verify-payment/${transactionId}`, // Success URL
+      redirectUrl: `${backendUrl}/api/v1/transaction/verify-payment/${transactionId}`,
       redirectMode: "POST",
       mobileNumber: user.mobile,
       paymentInstrument: {
@@ -55,7 +55,7 @@ export const createPaymentApi = async (req, res) => {
     const checkSum = sha256 + "###" + keyIndex;
 
     // const prod_URL="https://api.phonepe.com/apis/hermes/pg/v1/pay"
-    const prod_URL = process.env.PHONE_PAY_PROD_URL_CREATE;
+    const prod_URL = "https://api-preprod.phonepe.com/apis/pg-sandbox/pg/v1/pay";
     const option = {
       method: "POST",
       url: prod_URL,
@@ -101,8 +101,7 @@ export const verifyPaymentApi = async (req, res) => {
     const sha256 = crypto.createHash("sha256").update(string).digest("hex");
     const checkSum = sha256 + "###" + keyIndex;
     let frontendUrl = process.env.FRONTEND_URL_MAIN;
-    const prod_URL_VERIFY = process.env.PHONE_PAY_PROD_URL_VERIFY;
-    const prod_URL = `${prod_URL_VERIFY}/${merchant_id}/${merchantTransactionId}`;
+    const prod_URL = `https://api-preprod.phonepe.com/apis/pg-sandbox/pg/v1/status/${merchant_id}/${merchantTransactionId}`;
     const option = {
       method: "get",
       url: prod_URL,
