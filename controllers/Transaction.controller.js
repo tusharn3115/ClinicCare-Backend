@@ -6,6 +6,8 @@ import Clinic from "../models/Clinic.model.js";
 import Service from "../models/Services.model.js";
 import Appointment from "../models/Appointment.model.js";
 import AppointmentTemp from "../models/AppointmentTemp.model.js";
+import Transaction from "../models/Transaction.model.js";
+import Patient from "../models/Patient.model.js";
 import crypto from "crypto";
 import axios from "axios";
 // Youtube video=> https://www.youtube.com/watch?v=FNOKvGiFKR0
@@ -40,7 +42,7 @@ export const createPaymentApi = async (req, res) => {
       name: user.name,
       email: user.email,
       amount: moneyAmount,
-      redirectUrl: `${backendUrl}/api/v1/transaction/verify-payment/${transactionId}`,
+      redirectUrl: `${backendUrl}/api/v1/transaction/verify-payment/${transactionId}/${appointmentId}`,
       redirectMode: "POST",
       mobileNumber: user.mobile,
       paymentInstrument: {
@@ -88,20 +90,21 @@ export const createPaymentApi = async (req, res) => {
 
 export const verifyPaymentApi = async (req, res) => {
   try {
-    let saltKey = process.env.PHONE_PAY_SALT_KEY;
-    let merchant_id = process.env.PHONE_PAY_MERCHANT_ID;
-    // docs url=>    // https://developer.phonepe.com/v1/reference/check-status-api-1/
-    const { merchantTransactionId } = req.params;
+    const saltKey = process.env.PHONE_PAY_SALT_KEY;
+    const merchant_id = process.env.PHONE_PAY_MERCHANT_ID;
+    const { merchantTransactionId, appointmentId } = req.params;
 
     if (!merchantTransactionId) {
-      return res.status(400).json({ status: false, error: "Missing Merchant TransactionId Id" });
+      return res.status(400).json({ status: false, error: "Missing Merchant Transaction Id" });
     }
+
     const keyIndex = 1;
     const string = `/pg/v1/status/${merchant_id}/${merchantTransactionId}` + saltKey;
     const sha256 = crypto.createHash("sha256").update(string).digest("hex");
     const checkSum = sha256 + "###" + keyIndex;
-    let frontendUrl = process.env.FRONTEND_URL_MAIN;
+    const frontendUrl = process.env.FRONTEND_URL_MAIN;
     const prod_URL = `https://api-preprod.phonepe.com/apis/pg-sandbox/pg/v1/status/${merchant_id}/${merchantTransactionId}`;
+
     const option = {
       method: "get",
       url: prod_URL,
@@ -113,22 +116,83 @@ export const verifyPaymentApi = async (req, res) => {
       },
     };
 
-    await axios(option)
-      .then((response) => {
-        if (response.data.success) {
-          const url = `${frontendUrl}/user/payment-status-success/${merchantTransactionId}`;
-          return res.redirect(url);
-        } else {
-          const url = `${frontendUrl}/user/payment-status-failed/${merchantTransactionId}`;
-          return res.redirect(url);
-        }
-      })
-      .catch((error) => {
-        console.log(error);
-        return res.status(500).json({
-          status: false,
-          message: error.message,
-        });
+    const response = await axios(option);
+
+    // Fetch temporary appointment
+    const tempAppointment = await AppointmentTemp.findById(appointmentId);
+    if (!tempAppointment) {
+      return res.status(404).json({ status: false, message: "Temporary appointment not found" });
+    }
+
+    // Calculate missing fields
+    const serviceFee = tempAppointment.service.platformFee;
+    const totalAmount = tempAppointment.service.fees + serviceFee;
+    const userId = tempAppointment.userId;
+    const patientId = tempAppointment.patientId || userId;
+
+    const transactionData = {
+      userId,
+      patientId,
+      appointmentId: tempAppointment._id,
+      txnId: merchantTransactionId,
+      amount: response.data.data.amount,
+      totalAmount,
+      platformFee: tempAppointment.service.platformFee,
+      methodRes: response.data,
+      paymentMethod: response.data.data.paymentInstrument ? response.data.data.paymentInstrument.type : "unknown",
+      fees: {
+        serviceFee,
+        otherFees: tempAppointment.service.otherFees || 0,
+      },
+    };
+
+    if (response.data.success) {
+      const appointment = new Appointment({
+        ...tempAppointment.toObject(),
+        paymentStatus: "completed",
       });
-  } catch (error) {}
+      await appointment.save();
+
+      transactionData.paymentInfo = [
+        {
+          status: response.data.data.state.toLowerCase(),
+          date: new Date(),
+          referenceId: response.data.data.transactionId,
+          message: response.data.message,
+        },
+      ];
+
+      await new Transaction(transactionData).save();
+
+      const patient = new Patient({
+        userId,
+        appointmentId: appointment._id,
+      });
+      await patient.save();
+
+      await AppointmentTemp.findByIdAndDelete(appointmentId);
+
+      const successUrl = `${frontendUrl}/user/payment-status-success/${merchantTransactionId}`;
+      return res.redirect(successUrl);
+    } else {
+      transactionData.paymentInfo = [
+        {
+          status: "failed",
+          date: new Date(),
+          referenceId: merchantTransactionId,
+          message: response.data.message || "Payment failed",
+        },
+      ];
+
+      await new Transaction(transactionData).save();
+
+      await AppointmentTemp.findByIdAndDelete(appointmentId);
+
+      const failureUrl = `${frontendUrl}/user/payment-status-failed/${merchantTransactionId}`;
+      return res.redirect(failureUrl);
+    }
+  } catch (error) {
+    console.log("Error in verifyPaymentApi:", error);
+    return res.status(500).json({ status: false, message: error.message });
+  }
 };

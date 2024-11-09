@@ -81,80 +81,67 @@ export const getAvailableTimeSlotApi = async (req, res) => {
   }
 };
 
+
+
+
+
+
 export const bookAppointmentTempApi = async (req, res) => {
   const { selectedDate, selectedTime, serviceId } = req.body;
 
-  // Ensure all required fields are provided
   if (!selectedDate || !selectedTime || !serviceId) {
     return res.status(400).json({ status: false, error: "Missing required fields" });
   }
 
   try {
-    // Fetch the service details based on serviceId
     const service = await Service.findById(serviceId);
     if (!service) {
       return res.status(404).json({ status: false, error: "Service not found" });
     }
 
-    // Extract clinicId, doctorId, duration, and platformFee from the service
     const { clinicId, doctorId, duration } = service;
 
-    // Fetch the clinic details
     const clinic = await Clinic.findById(clinicId);
     if (!clinic) {
       return res.status(404).json({ status: false, error: "Clinic not found" });
     }
 
-    // Fetch the doctor details
     const doctor = await Doctor.findById(doctorId);
     if (!doctor) {
       return res.status(404).json({ status: false, error: "Doctor not found" });
     }
 
-    // Fetch the latest platform fee
     const platformFeeData = await PlatformFee.findOne().sort({ createdAt: -1 }).limit(1);
     if (!platformFeeData) {
       return res.status(404).json({ status: false, error: "Platform fee not found" });
     }
-
     const platformFee = platformFeeData.fees;
 
-    // Check if the clinic is open on the selected date
+    // Check if clinic is open on the selected date
     const dateObj = new Date(selectedDate);
     const dayOfWeek = dateObj.toLocaleString("en-US", { weekday: "long" }).toLowerCase();
-    const clinicDay = clinic.day.find((day) => day.name.toLowerCase() === dayOfWeek);
+    const clinicDay = clinic.day.find(day => day.name.toLowerCase() === dayOfWeek);
 
     if (!clinicDay || clinicDay.status !== "open") {
       return res.status(400).json({ status: false, message: "Clinic is closed on the selected date" });
     }
 
-    // Check if the selected time is within the clinic's operating hours
+    // Validate time within operating hours
     const startTime = new Date(`${selectedDate} ${clinicDay.openingTime}`);
     const endTime = new Date(`${selectedDate} ${clinicDay.closingTime}`);
     const appointmentTime = new Date(`${selectedDate} ${selectedTime}`);
-
+    
     if (appointmentTime < startTime || appointmentTime > endTime) {
-      return res.status(400).json({ status: false, message: "Selected time is outside of clinic's operating hours" });
+      return res.status(400).json({ status: false, message: "Selected time is outside clinic's operating hours" });
     }
 
+    // Check if appointment is not in the past if booking for today
     const isToday = new Date(selectedDate).toDateString() === new Date().toDateString();
     if (isToday && appointmentTime < new Date()) {
       return res.status(400).json({ status: false, message: "Selected time is in the past" });
     }
 
-    // Check if the same user has already booked the same service at the same date and time
-    const existingAppointment = await AppointmentTemp.findOne({
-      userId: req.user._id,
-      serviceId,
-      appointmentDate: selectedDate,
-      appointmentTime: selectedTime,
-    });
-
-    if (existingAppointment) {
-      return res.status(400).json({ status: false, message: "You have already booked this service at this date and time" });
-    }
-
-    // Check if the time slot is available (not more than 3 bookings)
+    // Check if max number of bookings for the time slot is reached
     const existingAppointments = await AppointmentTemp.find({
       clinicId,
       serviceId,
@@ -162,37 +149,81 @@ export const bookAppointmentTempApi = async (req, res) => {
       appointmentTime: selectedTime,
     });
 
-    if (existingAppointments.length >= 3) {
-      return res.status(400).json({ status: false, message: "Time slot is already fully booked" });
+    // Ensure no existing booked appointments for this service and time
+    const appointmentCheck = await Appointment.findOne({
+      clinicId,
+      serviceId,
+      appointmentDate: selectedDate,
+      appointmentTime: selectedTime,
+    });
+
+    if (appointmentCheck) {
+      return res.status(400).json({ status: false, message: "This service is already booked for this date and time" });
     }
 
-    // Create the appointment, including platformFee
-    const newAppointment = new AppointmentTemp({
+    if (existingAppointments.length >= 3) {
+      return res.status(400).json({ status: false, message: "Time slot is fully booked" });
+    }
+
+    // Check if user already has a temporary appointment
+    const existingAppointment = await AppointmentTemp.findOne({
       userId: req.user._id,
-      clinicId,
-      doctorId,
-      serviceId,
-      service: {
+    });
+
+    if (existingAppointment) {
+      // Update existing appointment
+      existingAppointment.clinicId = clinicId;
+      existingAppointment.doctorId = doctorId;
+      existingAppointment.serviceId = serviceId;
+      existingAppointment.service = {
         treatmentName: service.treatmentName,
         fees: service.fees,
         duration: service.duration,
         specialty: service.specialty,
         platformFee,
-      },
-      appointmentDate: selectedDate,
-      appointmentTime: selectedTime,
-      appointmentDuration: duration,
-      status: "pending",
-    });
+      };
+      existingAppointment.appointmentDate = selectedDate;
+      existingAppointment.appointmentTime = selectedTime;
+      existingAppointment.appointmentDuration = duration;
+      existingAppointment.status = "pending";
 
-    await newAppointment.save();
+      await existingAppointment.save();
 
-    return res.status(200).json({
-      status: true,
-      message: "Appointment booked successfully",
-      appointmentId: newAppointment._id,
-      platformFee, // Return the platform fee in the response
-    });
+      return res.status(200).json({
+        status: true,
+        message: "Appointment updated successfully",
+        appointmentId: existingAppointment._id,
+        platformFee,
+      });
+    } else {
+      // Create new appointment
+      const newAppointment = new AppointmentTemp({
+        userId: req.user._id,
+        clinicId,
+        doctorId,
+        serviceId,
+        service: {
+          treatmentName: service.treatmentName,
+          fees: service.fees,
+          duration: service.duration,
+          specialty: service.specialty,
+          platformFee,
+        },
+        appointmentDate: selectedDate,
+        appointmentTime: selectedTime,
+        appointmentDuration: duration,
+        status: "pending",
+      });
+
+      await newAppointment.save();
+
+      return res.status(200).json({
+        status: true,
+        message: "Appointment booked successfully",
+        appointmentId: newAppointment._id,
+        platformFee,
+      });
+    }
   } catch (error) {
     console.error(error);
     return res.status(500).json({ status: false, message: "An error occurred while booking the appointment" });

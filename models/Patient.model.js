@@ -16,10 +16,7 @@ const patientSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
-    timestamp: {
-      type: Date,
-      default: Date.now,
-    },
+   
   },
   { timestamps: true }
 );

@@ -33,6 +33,10 @@ const appointmentSchema = new Schema(
         type: Number,
         required: true,
       },
+      platformFee: {
+        type: Number,
+        required: true,
+      },
       duration: {
         type: Number,
         required: true,
@@ -56,8 +60,8 @@ const appointmentSchema = new Schema(
     },
     status: {
       type: String,
-      enum: ["pending", "confirmed", "completed", "canceled"],
-      default: "pending",
+      enum: ["pending", "confirmed", "completed", "canceled", "paymentPending"],
+      default: "paymentPending",
     },
     timestamp: {
       type: Date,

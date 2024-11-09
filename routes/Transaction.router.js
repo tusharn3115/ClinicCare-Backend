@@ -24,7 +24,7 @@ router.post(
   createPaymentApi
 );
 router.post(
-  "/verify-payment/:merchantTransactionId",
+  "/verify-payment/:merchantTransactionId/:appointmentId",
   verifyPaymentApi
 );
 

@@ -18,7 +18,7 @@ router.post(
       // Return only the first error message
       return res.status(400).json({
         success: false,
-        message: errors.array()[0].msg, // Return the first error message
+        message: errors.array()[0].msg, 
       });
     }
     next();

@@ -1,5 +1,7 @@
 import mongoose from "mongoose";
 
+const { Schema } = mongoose;
+
 const transactionSchema = new mongoose.Schema(
   {
     userId: {
@@ -12,10 +14,6 @@ const transactionSchema = new mongoose.Schema(
       ref: "Patient",
       required: true,
     },
-    paymentResponse: {
-      type: Object,
-      default: {},
-    },
     appointmentId: {
       type: Schema.Types.ObjectId,
       ref: "Appointment",
@@ -24,10 +22,6 @@ const transactionSchema = new mongoose.Schema(
     amount: {
       type: Number,
       required: true,
-    },
-    platformFee: {
-      type: Number,
-      default: 0,
     },
     totalAmount: {
       type: Number,
@@ -38,44 +32,29 @@ const transactionSchema = new mongoose.Schema(
       unique: true,
       required: true,
     },
+    platformFee: {
+      type: Number,
+      required: true, // Include platform fee
+    },
     timestamp: {
       type: Date,
       default: Date.now,
     },
-    paymentInfo: [
-      {
-        status: {
-          type: String,
-          enum: ["initiated", "pending", "completed", "failed"],
-          default: "initiated",
-        },
-        date: Date,
-        referenceId: String,
-        message: String,
-      },
-    ],
-    paymentMethod: [
-      {
-        method: {
-          type: String,
-          enum: ["PhonePe"],
-          default: "PhonePe",
-        },
-        details: {
-          upiId: String,
-          mobile: String,
-        },
-      },
-    ],
+    methodRes: {
+      type: Object,
+      required: true, // Store all PhonePe response data here
+    },
+    paymentMethod: {
+      type: String,
+      enum: ["UPI", "CARD", "NETBANKING", "PhonePe"],
+      default: "PhonePe",
+    },
     fees: {
       serviceFee: {
         type: Number,
         required: true,
       },
-      otherFees: {
-        type: Number,
-        default: 0,
-      },
+      
     },
   },
   { timestamps: true }
