@@ -6,9 +6,9 @@ import Clinic from "../models/Clinic.model.js";
 import Service from "../models/Services.model.js";
 import Appointment from "../models/Appointment.model.js";
 import AppointmentTemp from "../models/AppointmentTemp.model.js";
-
 import crypto from "crypto";
 import axios from "axios";
+// Youtube video=> https://www.youtube.com/watch?v=FNOKvGiFKR0
 export const createPaymentApi = async (req, res) => {
   let saltKey = process.env.PHONE_PAY_SALT_KEY;
   let merchant_id = process.env.PHONE_PAY_MERCHANT_ID;
@@ -116,10 +116,10 @@ export const verifyPaymentApi = async (req, res) => {
     await axios(option)
       .then((response) => {
         if (response.data.success) {
-          const url = `${process.env.FRONTEND_URL}/user/payment-status-success/${merchantTransactionId}`;
+          const url = `${process.env.FRONTEND_URL_MAIN}/user/payment-status-success/${merchantTransactionId}`;
           return res.redirect(url);
         } else {
-          const url = `${process.env.FRONTEND_URL}/user/payment-status-failed/${merchantTransactionId}`;
+          const url = `${process.env.FRONTEND_URL_MAIN}/user/payment-status-failed/${merchantTransactionId}`;
           return res.redirect(url);
         }
       })
