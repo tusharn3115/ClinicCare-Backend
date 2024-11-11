@@ -16,7 +16,7 @@ cloudinary.config({
 });
 
 export const userRegisterApi = asyncHandler(async (req, res) => {
-  const { name, dob, email, mobile, bloodGroup, address, state, city, country, password, pincode } = req.body;
+  const { name, dob, email, gender, mobile, bloodGroup, address, state, city, country, password, pincode } = req.body;
   let profileUrl;
 
   try {
@@ -69,6 +69,7 @@ export const userRegisterApi = asyncHandler(async (req, res) => {
       address,
       state,
       city,
+      gender,
       country,
       password,
       pincode,
