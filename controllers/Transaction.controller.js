@@ -127,10 +127,24 @@ export const verifyPaymentApi = async (req, res) => {
     const userId = tempAppointment.userId;
     const patientId = tempAppointment.patientId || userId;
 
+    // Get the appointmentDate from the tempAppointment (assuming appointmentDate is available in the temp appointment)
+    const appointmentDate = tempAppointment.appointmentDate; // e.g., "2024-11-14"
+    const clinicId = tempAppointment.clinicId;
+
+    // Find existing appointments for the same date and clinic
+    const existingAppointments = await Appointment.find({
+      clinicId,
+      appointmentDate, // Filter by appointmentDate (e.g., "2024-11-14")
+    });
+
+    // Calculate appointment number based on the number of existing appointments
+    const appointmentNumber = existingAppointments.length + 1;
+
     const transactionData = {
       userId,
       patientId,
       appointmentId: tempAppointment._id,
+      appointmentNumber,  // Use the incremented appointment number here
       txnId: merchantTransactionId,
       amount: response.data.data.amount,
       totalAmount,
@@ -147,6 +161,7 @@ export const verifyPaymentApi = async (req, res) => {
       const appointment = new Appointment({
         ...tempAppointment.toObject(),
         paymentStatus: "completed",
+        appointmentNumber,  // Store the generated appointment number in the appointment
       });
       await appointment.save();
 
@@ -203,3 +218,4 @@ export const verifyPaymentApi = async (req, res) => {
     return res.status(500).json({ status: false, message: error.message });
   }
 };
+

@@ -58,6 +58,10 @@ const appointmentSchema = new Schema(
       type: String,
       required: true,
     },
+    appointmentNumber: {
+      type: Number,
+      required: true,
+    },
     status: {
       type: String,
       enum: ["pending", "confirmed", "completed", "canceled", "paymentPending"],

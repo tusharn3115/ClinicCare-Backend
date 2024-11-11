@@ -94,7 +94,10 @@ export const bookAppointmentTempApi = async (req, res) => {
       return res.status(404).json({ status: false, error: "Service not found" });
     }
 
-    const { clinicId, doctorId, duration } = service;
+    const { clinicId, doctorId, duration, limit } = service; // Get the limit from the service
+
+    // Default limit to 3 if not specified in the service
+    const bookingLimit = limit || 3;
 
     const clinic = await Clinic.findById(clinicId);
     if (!clinic) {
@@ -136,7 +139,7 @@ export const bookAppointmentTempApi = async (req, res) => {
       return res.status(400).json({ status: false, message: "Selected time is in the past" });
     }
 
-    const existingAppointments = await AppointmentTemp.find({
+    const existingAppointments = await Appointment.find({
       clinicId,
       serviceId,
       appointmentDate: selectedDate,
@@ -146,16 +149,15 @@ export const bookAppointmentTempApi = async (req, res) => {
     const appointmentCheck = await Appointment.findOne({
       clinicId,
       serviceId,
+      userId: req.user._id,
       appointmentDate: selectedDate,
       appointmentTime: selectedTime.toLowerCase(),
     });
-
     if (appointmentCheck) {
       return res.status(400).json({ status: false, message: "This service is already booked for this date and time by you" });
     }
-
-    if (existingAppointments.length >= 3) {
-      return res.status(400).json({ status: false, message: "Time slot is fully booked" });
+    if (existingAppointments.length >= bookingLimit) {
+      return res.status(400).json({ status: false, message: `Time slot is fully booked. Limit of ${bookingLimit} reached` });
     }
 
     const existingAppointment = await AppointmentTemp.findOne({
