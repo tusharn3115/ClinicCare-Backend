@@ -1,7 +1,6 @@
 import Admin from "../models/Admin.model.js";
 import Doctor from "../models/Doctor.model.js";
 import Service from "../models/Services.model.js";
-import Clinic from "../models/Clinic.model.js";
 import User from "../models/User.model.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { v2 as cloudinary } from "cloudinary";

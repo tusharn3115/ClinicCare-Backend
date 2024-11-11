@@ -141,9 +141,6 @@ router.route("/service/update-service/:id").post(
   },
   updateDoctorServiceApi
 );
-router.route("/service/delete-service/:id").delete(
-  DoctorVerifyMiddleware,
-  deleteMyDoctorServiceApi
-);
+router.route("/service/delete-service/:id").delete(DoctorVerifyMiddleware, deleteMyDoctorServiceApi);
 
 export default router;
