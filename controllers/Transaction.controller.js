@@ -1,4 +1,3 @@
-
 import User from "../models/User.model.js";
 import Appointment from "../models/Appointment.model.js";
 import AppointmentTemp from "../models/AppointmentTemp.model.js";
@@ -7,7 +6,10 @@ import Patient from "../models/Patient.model.js";
 import crypto from "crypto";
 import axios from "axios";
 // Youtube video=> https://www.youtube.com/watch?v=FNOKvGiFKR0
-
+import { sendEmail } from "../utils/SendEmail.js";
+import { appointmentConfirmationTemplate, transactionFailedTemplate } from "../utils/EmailTemplate/OtpTemplateTheme.js";
+import Clinic from "../models/Clinic.model.js";
+import Doctor from "../models/Doctor.model.js";
 export const createPaymentApi = async (req, res) => {
   let saltKey = process.env.PHONE_PAY_SALT_KEY;
   let merchant_id = process.env.PHONE_PAY_MERCHANT_ID;
@@ -84,7 +86,6 @@ export const createPaymentApi = async (req, res) => {
   }
 };
 
-
 export const verifyPaymentApi = async (req, res) => {
   try {
     const saltKey = process.env.PHONE_PAY_SALT_KEY;
@@ -93,6 +94,12 @@ export const verifyPaymentApi = async (req, res) => {
 
     if (!merchantTransactionId) {
       return res.status(400).json({ status: false, error: "Missing Merchant Transaction Id" });
+    }
+
+    // Check if transaction has already been processed
+    const existingTransaction = await Transaction.findOne({ txnId: merchantTransactionId });
+    if (existingTransaction) {
+      return res.status(400).json({ status: false, message: "Transaction already processed" });
     }
 
     const keyIndex = 1;
@@ -113,9 +120,10 @@ export const verifyPaymentApi = async (req, res) => {
       },
     };
 
+    // Make API call to verify the payment status
     const response = await axios(option);
 
-    // Fetch temporary appointment
+    // Fetch the temporary appointment
     const tempAppointment = await AppointmentTemp.findById(appointmentId);
     if (!tempAppointment) {
       return res.status(404).json({ status: false, message: "Temporary appointment not found" });
@@ -126,10 +134,9 @@ export const verifyPaymentApi = async (req, res) => {
     const totalAmount = tempAppointment.service.fees + serviceFee;
     const userId = tempAppointment.userId;
     const patientId = tempAppointment.patientId || userId;
-
-    // Get the appointmentDate from the tempAppointment (assuming appointmentDate is available in the temp appointment)
     const appointmentDate = tempAppointment.appointmentDate; // e.g., "2024-11-14"
     const clinicId = tempAppointment.clinicId;
+    const userData = await User.findById(userId);
 
     // Find existing appointments for the same date and clinic
     const existingAppointments = await Appointment.find({
@@ -137,14 +144,14 @@ export const verifyPaymentApi = async (req, res) => {
       appointmentDate, // Filter by appointmentDate (e.g., "2024-11-14")
     });
 
-    // Calculate appointment number based on the number of existing appointments
+    // Calculate appointment number based on existing appointments
     const appointmentNumber = existingAppointments.length + 1;
 
     const transactionData = {
       userId,
       patientId,
       appointmentId: tempAppointment._id,
-      appointmentNumber,  // Use the incremented appointment number here
+      appointmentNumber,
       txnId: merchantTransactionId,
       amount: response.data.data.amount,
       totalAmount,
@@ -158,10 +165,11 @@ export const verifyPaymentApi = async (req, res) => {
     };
 
     if (response.data.success) {
+      // If payment successful, create new appointment and save data
       const appointment = new Appointment({
         ...tempAppointment.toObject(),
         paymentStatus: "completed",
-        appointmentNumber,  // Store the generated appointment number in the appointment
+        appointmentNumber, // Store the generated appointment number in the appointment
       });
       await appointment.save();
 
@@ -175,6 +183,7 @@ export const verifyPaymentApi = async (req, res) => {
       ];
 
       const transaction = await new Transaction(transactionData).save();
+      const doctorData = await Doctor.findById(tempAppointment.doctorId);
 
       // Modify Patient creation to include transactionId reference
       const patient = new Patient({
@@ -184,11 +193,17 @@ export const verifyPaymentApi = async (req, res) => {
       });
       await patient.save();
 
+      // Fetch clinic details and send email
+      const clinicData = await Clinic.findById(clinicId);
+      const emailContent = appointmentConfirmationTemplate(tempAppointment, userData.name, appointmentNumber, clinicData, doctorData.name, merchantTransactionId);
+      await sendEmail(userData.email, "Appointment Booked - Clinic Care", emailContent);
+      // Clean up temporary appointment
       await AppointmentTemp.findByIdAndDelete(appointmentId);
-
+      // Redirect to success URL
       const successUrl = `${frontendUrl}/user/payment-status-success/${merchantTransactionId}`;
       return res.redirect(successUrl);
     } else {
+      // If payment failed, save failed transaction details
       transactionData.paymentInfo = [
         {
           status: "failed",
@@ -208,8 +223,14 @@ export const verifyPaymentApi = async (req, res) => {
       });
       await patient.save();
 
+      // Fetch doctor data and send failure email
+      let doctorData = await Doctor.findById(tempAppointment.doctorId);
+
+      const emailContent = transactionFailedTemplate(tempAppointment, userData.name, doctorData.name, merchantTransactionId);
+      await sendEmail(userData.email, "Appointment Failed - Clinic Care", emailContent);
       await AppointmentTemp.findByIdAndDelete(appointmentId);
 
+      // Redirect to failure URL
       const failureUrl = `${frontendUrl}/user/payment-status-failed/${merchantTransactionId}`;
       return res.redirect(failureUrl);
     }
@@ -218,4 +239,3 @@ export const verifyPaymentApi = async (req, res) => {
     return res.status(500).json({ status: false, message: error.message });
   }
 };
-

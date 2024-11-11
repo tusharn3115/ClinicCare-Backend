@@ -66,8 +66,7 @@ export const adminLoginOtpSendTemplate = (otp, email) => {
       `;
 };
 
-
-export const adminLoginPermissionTemplate = (name, permission,email) => {
+export const adminLoginPermissionTemplate = (name, permission, email) => {
   return `
     <!DOCTYPE html>
     <html>
@@ -147,9 +146,6 @@ export const adminLoginPermissionTemplate = (name, permission,email) => {
     </html>
   `;
 };
-
-
-
 
 export const forgotPasswordOtpTemplate = (otp, email) => {
   return `
@@ -289,7 +285,6 @@ export const passwordChangeConfirmationTemplate = (email) => {
       `;
 };
 
-
 export const loginOtpTemplate = (otp, email) => {
   return `
         <!DOCTYPE html>
@@ -359,7 +354,6 @@ export const loginOtpTemplate = (otp, email) => {
         </html>
       `;
 };
-
 
 export const doctorAccountCreateTemplate = (name, email, password) => {
   return `
@@ -435,10 +429,7 @@ export const doctorAccountCreateTemplate = (name, email, password) => {
       `;
 };
 
-
-
-
-export const completedDoctorAccountTemplate = (name,email) => {
+export const completedDoctorAccountTemplate = (name, email) => {
   return `
     <!DOCTYPE html>
     <html>
@@ -497,7 +488,6 @@ export const completedDoctorAccountTemplate = (name,email) => {
     </html>
   `;
 };
-
 
 export const rejectedDoctorAccountTemplate = (name, email, reason) => {
   return `
@@ -621,8 +611,6 @@ export const bannedDoctorAccountTemplate = (name, reason, email) => {
   `;
 };
 
-
-
 export const userVerificationTemplate = (name, verificationLink, token) => {
   return `
     <!DOCTYPE html>
@@ -697,6 +685,233 @@ export const userVerificationTemplate = (name, verificationLink, token) => {
           <p class="token">${verificationLink}</p>
           <p>Verification Token: <strong class="token">${token}</strong></p>
           <p class="footer">If you did not create an account, please ignore this email.</p>
+        </div>
+      </body>
+    </html>
+  `;
+};
+
+export const appointmentConfirmationTemplate = (savedAppointment, username, appointmentNumber, clinicData, doctorName, merchantTransactionId) => {
+  return `
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <style>
+          body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f7fa;
+            margin: 0;
+            padding: 0;
+          }
+          .container {
+            background-color: #ffffff;
+            margin: 0 auto;
+            padding: 40px 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            max-width: 600px;
+            text-align: center;
+          }
+          h1 {
+            color: #333333;
+            font-size: 28px;
+            margin-bottom: 20px;
+            font-weight: bold;
+          }
+          p {
+            color: #666666;
+            font-size: 16px;
+            margin-bottom: 20px;
+            line-height: 1.5;
+          }
+          .button {
+            display: inline-block;
+            padding: 12px 24px;
+            font-size: 16px;
+            color: #ffffff; /* Text color */
+            background-color: #007bff; /* Button background color */
+            border-radius: 4px;
+            text-decoration: none; /* Remove underline */
+            margin-top: 20px;
+            transition: background-color 0.3s;
+          }
+          .button:hover {
+            background-color: #0056b3; /* Darker shade on hover */
+          }
+          .footer {
+            margin-top: 20px;
+            font-size: 14px;
+            color: #aaaaaa;
+          }
+          table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+          }
+          table, th, td {
+            border: 1px solid #dddddd;
+            text-align: left;
+            padding: 8px;
+          }
+          th {
+            background-color: #f8f9fa;
+          }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <h1>Appointment Confirmation</h1>
+          <p>Hello ${username},</p>
+          <p>We are excited to confirm your appointment with Dr. ${doctorName} at ${clinicData.name}.</p>
+          <p><strong>Appointment Number:</strong> ${appointmentNumber}</p>
+          <p><strong>Transaction Number:</strong> ${merchantTransactionId}</p>
+          <p><strong>Appointment Details:</strong></p>
+          <table>
+            <tr>
+              <th>Treatment Name</th>
+              <td>${savedAppointment.service.treatmentName}</td>
+            </tr>
+            <tr>
+              <th>Specialty</th>
+              <td>${savedAppointment.service.specialty}</td>
+            </tr>
+            <tr>
+              <th>Appointment Date</th>
+              <td>${savedAppointment.appointmentDate}</td>
+            </tr>
+            <tr>
+              <th>Appointment Time</th>
+              <td>${savedAppointment.appointmentTime}</td>
+            </tr>
+            <tr>
+              <th>Fees</th>
+              <td>₹${savedAppointment.service.fees}</td>
+            </tr>
+            <tr>
+              <th>Platform Fee</th>
+              <td>₹${savedAppointment.service.platformFee}</td>
+            </tr>
+            <tr>
+              <th>Grand Total</th>
+              <td>₹${savedAppointment.service.fees + savedAppointment.service.platformFee}</td>
+            </tr>
+          </table>
+          <p><strong>Clinic Address:</strong></p>
+          <p>${clinicData.address}</p>
+          <p>Click the button below to view the clinic's location on Google Maps:</p>
+          <a href="https://www.google.com/maps?q=${clinicData.lat},${clinicData.long}" class="button" target="_blank">View Clinic Location</a>
+          <p class="footer">If you did not book this appointment, please ignore this email.</p>
+        </div>
+      </body>
+    </html>
+  `;
+};
+
+export const transactionFailedTemplate = (AppointmentTemp, username, doctorName, merchantTransactionId) => {
+  return `
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <style>
+          body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f7fa;
+            margin: 0;
+            padding: 0;
+          }
+          .container {
+            background-color: #ffffff;
+            margin: 0 auto;
+            padding: 40px 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            max-width: 600px;
+            text-align: center;
+          }
+          h1 {
+            color: #e74c3c;
+            font-size: 28px;
+            margin-bottom: 20px;
+            font-weight: bold;
+          }
+          p {
+            color: #666666;
+            font-size: 16px;
+            margin-bottom: 20px;
+            line-height: 1.5;
+          }
+          .button {
+            display: inline-block;
+            padding: 12px 24px;
+            font-size: 16px;
+            color: #ffffff; /* Text color */
+            background-color: #ff4747; /* Button background color */
+            border-radius: 4px;
+            text-decoration: none; /* Remove underline */
+            margin-top: 20px;
+            transition: background-color 0.3s;
+          }
+          .button:hover {
+            background-color: #e04e4e; /* Darker shade on hover */
+          }
+          .footer {
+            margin-top: 20px;
+            font-size: 14px;
+            color: #aaaaaa;
+          }
+          table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+          }
+          table, th, td {
+            border: 1px solid #dddddd;
+            text-align: left;
+            padding: 8px;
+          }
+          th {
+            background-color: #f8f9fa;
+          }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <h1>Transaction Failed</h1>
+          <p>Hello ${username},</p>
+          <p>We regret to inform you that your payment for the appointment with Dr. ${doctorName} could not be processed successfully.</p>
+                   <p><strong>Transaction Number:</strong> ${merchantTransactionId}</p>
+          <p><strong>Appointment Details:</strong></p>
+          <table>
+            <tr>
+              <th>Treatment Name</th>
+              <td>${AppointmentTemp.service.treatmentName}</td>
+            </tr>
+            <tr>
+              <th>Specialty</th>
+              <td>${AppointmentTemp.service.specialty}</td>
+            </tr>
+            <tr>
+              <th>Appointment Date</th>
+              <td>${AppointmentTemp.appointmentDate}</td>
+            </tr>
+            <tr>
+              <th>Appointment Time</th>
+              <td>${AppointmentTemp.appointmentTime}</td>
+            </tr>
+            <tr>
+              <th>Fees</th>
+              <td>₹${AppointmentTemp.service.fees}</td>
+            </tr>
+            <tr>
+              <th>Platform Fee</th>
+              <td>₹${AppointmentTemp.service.platformFee}</td>
+            </tr>
+            <tr>
+              <th>Grand Total</th>
+              <td>₹${AppointmentTemp.service.fees + AppointmentTemp.service.platformFee}</td>
+            </tr>
+          </table>
+          <p>If you have any questions or would like assistance, please contact our support team.</p>
         </div>
       </body>
     </html>
