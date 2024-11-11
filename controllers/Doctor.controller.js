@@ -922,7 +922,7 @@ export const getMyServicesApi = asyncHandler(async (req, res) => {
 });
 export const addDoctorServiceApi = async (req, res) => {
   try {
-    const { treatmentName, specialty, fees, duration, clinicId, description } = req.body;
+    const { treatmentName, specialty, fees, duration, limit, clinicId, description } = req.body;
 
     const existingService = await Service.findOne({
       treatmentName,
@@ -946,7 +946,8 @@ export const addDoctorServiceApi = async (req, res) => {
       duration,
       clinicId,
       description,
-      doctorId: req.user._id, // Add doctorId from req.user
+      limit,
+      doctorId: req.user._id,
     });
 
     // Save the service to the database
@@ -1072,7 +1073,7 @@ export const getServiceByIdApi = asyncHandler(async (req, res) => {
 export const updateDoctorServiceApi = async (req, res) => {
   try {
     const { id } = req.params;
-    const { treatmentName, specialty, fees, duration, clinicId, description } = req.body;
+    const { treatmentName, specialty, limit, fees, duration, clinicId, description } = req.body;
     const doctorId = req.user._id;
 
     const service = await Service.findById(id);
@@ -1114,6 +1115,7 @@ export const updateDoctorServiceApi = async (req, res) => {
         fees,
         duration,
         clinicId,
+        limit,
         description,
       },
       { new: true }
@@ -1175,7 +1177,3 @@ export const deleteMyDoctorServiceApi = async (req, res) => {
     });
   }
 };
-
-
-
-

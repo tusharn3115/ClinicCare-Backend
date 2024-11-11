@@ -26,6 +26,11 @@ const ServiceSchema = new Schema(
       type: Number,
       required: true,
     },
+    limit: {
+      type: Number,
+      required: true,
+      default: 1,
+    },
     clinicId: {
       type: Schema.Types.ObjectId,
       ref: "Clinic",

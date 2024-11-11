@@ -442,7 +442,7 @@ export const createDoctorApi = async (req, res) => {
 
     await newDoctor.save();
 
-    newDoctor.generateOtp();
+    // newDoctor.generateOtp();
     await newDoctor.save();
 
     await sendOtpEmailToDoctor(newDoctor, randomPassword);
@@ -872,8 +872,6 @@ export const getAllDoctorApi = asyncHandler(async (req, res) => {
       .limit(limit) // Limit the number of records per page
       .exec();
 
-   
-
     return res.status(200).json({
       success: true,
       message: "All doctors retrieved successfully.",
@@ -902,7 +900,6 @@ export const getDoctorByIdAdminApi = asyncHandler(async (req, res) => {
   try {
     // Extracting the ID from the request parameters
     let { id } = req.params;
-
 
     // Sanitize the ID by removing any unwanted characters (like %7D)
     id = id.replace(/%7D$/, ""); // This will remove the trailing %7D if it exists

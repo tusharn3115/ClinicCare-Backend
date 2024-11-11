@@ -65,26 +65,22 @@ export const clinicPhase1Validator = [
   body("city").isLength({ min: 1 }).withMessage("City is required.").trim().escape(),
 
   body("country").isLength({ min: 1 }).withMessage("Country is required.").trim().escape(),
-  body("fullAddress")
-  .notEmpty()
-  .withMessage("Full address is required.")
-  .isObject()
-  .withMessage("Full address must be a valid object."),
+  body("fullAddress").notEmpty().withMessage("Full address is required.").isObject().withMessage("Full address must be a valid object."),
 ];
 
 export const clinicPhase2Validator = [
-  body('day')
+  body("day")
     .isArray()
-    .withMessage('Day information must be an array.')
+    .withMessage("Day information must be an array.")
     .custom((days) => {
       days.forEach((day) => {
-        if (!day.name || typeof day.name !== 'string') {
-          throw new Error('Each day must have a valid name.');
+        if (!day.name || typeof day.name !== "string") {
+          throw new Error("Each day must have a valid name.");
         }
-        if (!['open', 'closed'].includes(day.status)) {
+        if (!["open", "closed"].includes(day.status)) {
           throw new Error('Each day must have a valid status of "open" or "closed".');
         }
-        if (day.status === 'open') {
+        if (day.status === "open") {
           if (!day.openingTime || !day.closingTime) {
             throw new Error('Opening and closing times are required when status is "open".');
           }
@@ -94,78 +90,69 @@ export const clinicPhase2Validator = [
     }),
 ];
 export const clinicPhase3Validator = [
-  body('clinicPhotos')
+  body("clinicPhotos")
     .isArray({ min: 1 })
-    .withMessage('Clinic photos must be an array and contain at least one photo.')
+    .withMessage("Clinic photos must be an array and contain at least one photo.")
     .custom((photos) => {
       if (!photos.length) {
-        throw new Error('Clinic photos array cannot be empty.');
+        throw new Error("Clinic photos array cannot be empty.");
       }
       return true;
     }),
-  
-  body('workPhotos')
+
+  body("workPhotos")
     .isArray({ min: 1 })
-    .withMessage('Work photos must be an array and contain at least one photo.')
+    .withMessage("Work photos must be an array and contain at least one photo.")
     .custom((photos) => {
       if (!photos.length) {
-        throw new Error('Work photos array cannot be empty.');
+        throw new Error("Work photos array cannot be empty.");
       }
       return true;
     }),
 ];
 
-
 export const serviceValidator = [
-  body('treatmentName')
-    .trim()
+  body("treatmentName").trim().notEmpty().withMessage("Treatment name is required.").isString().withMessage("Treatment name must be a string."),
+
+  body("specialty").trim().notEmpty().withMessage("Specialty is required.").isString().withMessage("Specialty must be a string."),
+
+  body("fees")
     .notEmpty()
-    .withMessage('Treatment name is required.')
-    .isString()
-    .withMessage('Treatment name must be a string.'),
-  
-  body('specialty')
-    .trim()
-    .notEmpty()
-    .withMessage('Specialty is required.')
-    .isString()
-    .withMessage('Specialty must be a string.'),
-  
-  body('fees')
-    .notEmpty()
-    .withMessage('Fees are required.')
+    .withMessage("Fees are required.")
     .isNumeric()
-    .withMessage('Fees must be a number.')
-    .custom(value => {
+    .withMessage("Fees must be a number.")
+    .custom((value) => {
       if (value <= 0) {
-        throw new Error('Fees must be a positive number.');
+        throw new Error("Fees must be a positive number.");
       }
       return true;
     }),
 
-  body('duration')
+  body("duration")
     .notEmpty()
-    .withMessage('Duration is required.')
+    .withMessage("Duration is required.")
     .isNumeric()
-    .withMessage('Duration must be a number.')
-    .custom(value => {
+    .withMessage("Duration must be a number.")
+    .custom((value) => {
       if (value < 1) {
-        throw new Error('Duration must be at least 1 minute.');
+        throw new Error("Duration must be at least 1 minute.");
       }
       return true;
     }),
-  
-  body('clinicId')
-    .trim()
+
+  body("limit")
     .notEmpty()
-    .withMessage('Clinic ID is required.')
-    .isString()
-    .withMessage('Clinic ID must be a string.'),
-  
-  body('description')
-    .trim()
-    .notEmpty()
-    .withMessage('Description is required.')
-    .isString()
-    .withMessage('Description must be a string.'),
+    .withMessage("Slot availability limit is required.")
+    .isNumeric()
+    .withMessage("Slot availability limit must be a number.")
+    .custom((value) => {
+      if (value < 1) {
+        throw new Error("Slot availability limit must be at least 1 .");
+      }
+      return true;
+    }),
+
+  body("clinicId").trim().notEmpty().withMessage("Clinic ID is required.").isString().withMessage("Clinic ID must be a string."),
+
+  body("description").trim().notEmpty().withMessage("Description is required.").isString().withMessage("Description must be a string."),
 ];
