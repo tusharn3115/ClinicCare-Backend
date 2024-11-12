@@ -1,4 +1,3 @@
-import { handleOtpGenerationAdmin, handleVerifiedAdmin, sendAdminCreateEmail, sendOtpEmailToDoctor } from "../handlers/Admin.handler.js";
 import Admin from "../models/Admin.model.js";
 import Doctor from "../models/Doctor.model.js";
 import User from "../models/User.model.js";
@@ -22,14 +21,15 @@ export const getAvailableTimeSlotApi = async (req, res) => {
       return res.status(404).json({ status: false, error: "Service not found" });
     }
 
-    const { duration, clinicId } = service;
+    const { duration, clinicId, limit } = service;
 
     const clinic = await Clinic.findById(clinicId);
     if (!clinic) {
       return res.status(404).json({ status: false, error: "Clinic not found" });
     }
 
-    const dateObj = new Date(date);
+    const dateObj = new Date(`${date}T00:00:00+05:30`);
+
     const dayOfWeek = dateObj.toLocaleString("en-US", { weekday: "long" }).toLowerCase();
     const clinicDay = clinic.day.find((day) => day.name.toLowerCase() === dayOfWeek);
 
@@ -37,13 +37,15 @@ export const getAvailableTimeSlotApi = async (req, res) => {
       return res.status(400).json({ status: false, error: "Clinic is closed on the selected date" });
     }
 
-    const startTime = new Date(`${date} ${clinicDay.openingTime}`);
-    const endTime = new Date(`${date} ${clinicDay.closingTime}`);
+    const startTime = new Date(`${date} ${clinicDay.openingTime} +05:30`);
+    const endTime = new Date(`${date} ${clinicDay.closingTime} +05:30`);
 
     let timeSlots = [];
     let currentTime = new Date(startTime);
+
     while (currentTime < endTime) {
-      timeSlots.push(currentTime.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: true }));
+      const timeSlot = currentTime.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
+      timeSlots.push(timeSlot);
       currentTime.setMinutes(currentTime.getMinutes() + parseInt(duration));
     }
 
@@ -51,32 +53,37 @@ export const getAvailableTimeSlotApi = async (req, res) => {
       clinicId,
       serviceId,
       appointmentDate: date,
-      appointmentTime: { $gte: startTime, $lt: endTime },
     }).select("appointmentTime");
 
-    const bookedTimes = bookedAppointments.map((app) => new Date(app.appointmentTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: true }));
+    const appointmentCounts = timeSlots.reduce((counts, slot) => {
+      const count = bookedAppointments.filter((appointment) => {
+        return appointment.appointmentTime.toLowerCase() === slot.toLowerCase();
+      }).length;
+      counts[slot] = count;
+      return counts;
+    }, {});
 
     const availableTimeSlots = timeSlots.filter((slot) => {
-      const currentSlotTime = new Date(`${date} ${slot}`);
+      const currentSlotTime = new Date(`${date} ${slot} +05:30`);
+      const isToday = new Date().toISOString().slice(0, 10) === date;
 
-      // Check if the selected date is today and exclude past times
-      const isToday = new Date(date).toDateString() === new Date().toDateString();
       if (isToday && currentSlotTime < new Date()) {
-        return false; // Exclude past times for today
+        return false;
       }
 
-      return !bookedTimes.includes(slot);
+      const isAvailable = (appointmentCounts[slot] || 0) < limit;
+      return isAvailable;
     });
 
-    // Include the duration in the response
     return res.status(200).json({
       status: true,
       message: "Available time slots retrieved successfully",
       availableTimeSlots,
-      duration, // Add duration here
+      appointmentCounts,
+      duration,
     });
   } catch (error) {
-    console.error(error);
+    console.error("Error fetching available time slots:", error);
     return res.status(500).json({ status: false, error: "An error occurred while fetching available time slots" });
   }
 };
@@ -92,13 +99,15 @@ const convertToISTDate = (appointmentDate, appointmentTime) => {
   if (modifier === "AM" && hours === 12) hours = 0; // Convert 12 AM to 00 hours (midnight)
 
   // Create a Date object in UTC (will be adjusted later)
-  let appointmentDateTime = new Date(Date.UTC(
-    dateParts[0], // Year
-    dateParts[1] - 1, // Month (0-based)
-    dateParts[2], // Day
-    hours, // Hour (in 24-hour format)
-    minutes // Minute
-  ));
+  let appointmentDateTime = new Date(
+    Date.UTC(
+      dateParts[0], // Year
+      dateParts[1] - 1, // Month (0-based)
+      dateParts[2], // Day
+      hours, // Hour (in 24-hour format)
+      minutes // Minute
+    )
+  );
 
   // Convert UTC time to IST (UTC +5:30)
   const IST_OFFSET = 5.5 * 60 * 60 * 1000; // 5 hours 30 minutes in milliseconds
@@ -106,13 +115,6 @@ const convertToISTDate = (appointmentDate, appointmentTime) => {
 
   return appointmentDateTime;
 };
-
-const selectedDate = "2024-11-14";
-const selectedTime = "07:00 pm"; // Input in 12-hour format
-
-const appointmentTimeFormat = convertToISTDate(selectedDate, selectedTime);
-console.log(appointmentTimeFormat); // This should now show the correct IST time
-
 
 export const bookAppointmentTempApi = async (req, res) => {
   const { selectedDate, selectedTime, serviceId } = req.body;
