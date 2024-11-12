@@ -77,7 +77,7 @@ export const getAvailableTimeSlotApi = async (req, res) => {
       status: true,
       message: "Available time slots retrieved successfully",
       availableTimeSlots,
-      appointmentCounts,
+     
       duration,
     });
   } catch (error) {
