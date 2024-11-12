@@ -1,5 +1,8 @@
 import Doctor from "../models/Doctor.model.js";
 import Clinic from "../models/Clinic.model.js";
+import Appointment from "../models/Appointment.model.js";
+import Patient from "../models/Patient.model.js";
+import User from "../models/User.model.js";
 
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { uploadOnCloudinary } from "../utils/Cloudinary.js";
@@ -1177,3 +1180,141 @@ export const deleteMyDoctorServiceApi = async (req, res) => {
     });
   }
 };
+
+const convertToMinutes = (time12h) => {
+  const [time, modifier] = time12h.split(" "); // Split into time and modifier (AM/PM)
+  let [hours, minutes] = time.split(":").map(Number); // Split into hours and minutes
+  
+  // Convert to 24-hour format internally
+  if (modifier === "PM" && hours !== 12) hours += 12;  // PM handling (except for 12 PM)
+  if (modifier === "AM" && hours === 12) hours = 0;    // Convert 12 AM to 0 hours (midnight)
+  
+  return hours * 60 + minutes;  // Return total minutes since midnight
+};
+
+export const getDetailedAppointmentsApi = asyncHandler(async (req, res) => {
+  try {
+    const doctorId = req.user._id;
+    const today = new Date().toISOString().split("T")[0]; // Get today's date in YYYY-MM-DD format
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+    const skip = (page - 1) * limit;
+    const type = req.query.type?.trim(); // Get and trim type from query
+
+    // Base filter for today's appointments by the doctor
+    let filter = {
+      doctorId,
+      appointmentDate: today, // Only consider today's appointments
+    };
+
+    // Get the current time in IST (Asia/Kolkata timezone)
+    const currentTimeInIST = new Date().toLocaleTimeString("en-IN", { hour12: true, timeZone: "Asia/Kolkata" });
+    const currentTimeInMinutes = convertToMinutes(currentTimeInIST);
+
+    // Status filtering based on the 'type' query parameter
+    if (type === "completed") {
+      filter.status = "completed";
+    } else if (type === "pending") {
+      filter.status = "pending";
+    } else if (type === "rejected") {
+      filter.status = "rejected";
+    }
+
+    // Handle "delayed" type - this will be handled in filtering, not the status filter
+    if (type === "delayed") {
+      filter.status = "pending"; // Ensure we only look at pending appointments
+    } else if (type === "all") {
+      delete filter.status; // Remove status filter to fetch all statuses
+    }
+
+    // Query appointments based on the filter
+    const appointments = await Appointment.find(filter)
+      .select("appointmentNumber appointmentDate appointmentTime service clinicId userId status")
+      .populate({
+        path: "userId",
+        model: User,
+        select: "name dob profileUrl",
+      })
+      .populate({
+        path: "clinicId",
+        model: Clinic,
+        select: "address",
+      })
+      .sort({ appointmentNumber: 1 })
+      .skip(skip)
+      .limit(limit)
+      .exec();
+
+    // Separate delayed appointments from pending ones
+    const delayedAppointments = appointments.filter((appointment) => {
+      const appointmentTimeInMinutes = convertToMinutes(appointment.appointmentTime);
+      // If the appointment's time has already passed and it is still pending
+      return appointmentTimeInMinutes < currentTimeInMinutes && appointment.status === "pending";
+    });
+
+    const pendingAppointments = appointments.filter((appointment) => {
+      const appointmentTimeInMinutes = convertToMinutes(appointment.appointmentTime);
+      // If the appointment is still in the future or its time is not passed yet
+      return appointmentTimeInMinutes >= currentTimeInMinutes && appointment.status === "pending";
+    });
+
+    const completedAppointments = appointments.filter((appointment) => appointment.status === "completed");
+
+    // Count appointments for each status
+    const statusCountMap = {
+      total: appointments.length, // Total number of appointments for today
+      completed: completedAppointments.length,
+      rejected: appointments.filter(appointment => appointment.status === "rejected").length,
+      pending: pendingAppointments.length, // Exclude delayed ones from pending count
+      delayed: delayedAppointments.length, // Count only those that are delayed
+    };
+
+    // Adjust the pending count to exclude delayed appointments
+    statusCountMap.pending -= statusCountMap.delayed;
+
+    const data = appointments.map((appointment) => ({
+      appointmentId: appointment._id,
+      appointmentNumber: appointment.appointmentNumber,
+      userName: appointment.userId?.name,
+      userDob: appointment.userId?.dob,
+      userProfileUrl: appointment.userId?.profileUrl,
+      treatmentName: appointment.service?.treatmentName,
+      specialty: appointment.service?.specialty,
+      clinicAddress: appointment.clinicId?.address,
+      appointmentDate: appointment.appointmentDate,
+      appointmentTime: appointment.appointmentTime,
+      status: appointment.status,
+    }));
+
+    // Pagination logic
+    const totalAppointments = await Appointment.countDocuments({ doctorId, appointmentDate: today });
+    const totalPages = Math.ceil(totalAppointments / limit);
+
+    return res.status(200).json({
+      success: true,
+      message: "Appointments retrieved successfully.",
+      data: data.length ? data : [],
+      statusCounts: statusCountMap, // Include status counts in response
+      pagination: {
+        currentPage: page,
+        totalPages: totalPages,
+        totalRecords: totalAppointments,
+        limit: limit,
+        hasPrevPage: page > 1,
+        hasNextPage: page < totalPages,
+      },
+    });
+  } catch (error) {
+    console.error("Error fetching detailed appointments: ", error);
+    return res.status(500).json({
+      success: false,
+      message: "Error fetching detailed appointments.",
+      error: error.message,
+    });
+  }
+});
+
+
+
+
+

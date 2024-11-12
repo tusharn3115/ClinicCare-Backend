@@ -34,7 +34,6 @@ export const OtpVerificationValidation = [
 
 export const loginValidation = [body("email").isEmail().withMessage("Must be a valid email address."), body("password").isLength({ min: 5 })];
 
-
 export const loginOtpVerifyValidation = [
   body("email")
     .isEmail()
@@ -42,7 +41,6 @@ export const loginOtpVerifyValidation = [
     .matches(/@gmail\.com$/)
     .withMessage("Only Gmail accounts are allowed.")
     .normalizeEmail(),
-
 
   body("otp").isLength({ min: 6, max: 6 }).withMessage("OTP must be exactly 6 digits long.").isNumeric().withMessage("OTP must contain only digits."),
 ];

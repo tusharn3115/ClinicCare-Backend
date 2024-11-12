@@ -54,6 +54,7 @@ const appointmentTempSchema = new Schema(
       type: String,
       required: true,
     },
+  
     appointmentDuration: {
       type: String,
       required: true,

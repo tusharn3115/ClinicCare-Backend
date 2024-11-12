@@ -2,6 +2,7 @@ import { sendOtpEmailCommon } from "../handlers/Common.handler.js";
 import Admin from "../models/Admin.model.js";
 import Doctor from "../models/Doctor.model.js";
 import User from "../models/User.model.js";
+import Appointment from "../models/Appointment.model.js";
 import Clinic from "../models/Clinic.model.js";
 import jwt from "jsonwebtoken";
 import { asyncHandler } from "../utils/asyncHandler.js";
@@ -511,7 +512,6 @@ export const searchOurDoctorApi = asyncHandler(async (req, res) => {
   }
 });
 
-
 export const getRandomOurDoctorApi = asyncHandler(async (req, res) => {
   try {
     // Fetch 20 random records from the Service collection
@@ -595,34 +595,31 @@ export const getDoctorServicesByIdApi = asyncHandler(async (req, res) => {
   try {
     const doctorId = req.params.id;
 
-    // Fetch services based on the provided doctorId from the Service collection
     const doctorServices = await Service.aggregate([
       { $match: { doctorId: new mongoose.Types.ObjectId(doctorId) } },
       {
         $lookup: {
-          from: "clinics", // Assuming the 'clinics' collection is used for clinic data
-          localField: "clinicId", // Clinic ID in the service collection
-          foreignField: "_id", // Clinic _id in the clinic collection
+          from: "clinics",
+          localField: "clinicId",
+          foreignField: "_id",
           as: "clinicInfo",
         },
       },
       {
         $lookup: {
-          from: "doctors", // Assuming the 'doctors' collection is used for doctor data
+          from: "doctors",
           localField: "doctorId",
           foreignField: "_id",
           as: "doctorInfo",
         },
       },
-      {
-        $unwind: "$doctorInfo", // Unwinds the doctorInfo to make it easier to project later
-      },
+      { $unwind: "$doctorInfo" },
       {
         $group: {
           _id: "$doctorId",
           services: {
             $push: {
-              serviceId: "$_id", // Include the service _id here
+              serviceId: "$_id",
               treatmentName: "$treatmentName",
               specialty: "$specialty",
               fees: "$fees",
@@ -630,7 +627,7 @@ export const getDoctorServicesByIdApi = asyncHandler(async (req, res) => {
               duration: "$duration",
             },
           },
-          clinicInfo: { $addToSet: "$clinicInfo" }, // Ensures unique clinics only
+          clinicInfo: { $addToSet: "$clinicInfo" },
           doctorInfo: { $first: "$doctorInfo" },
         },
       },
@@ -639,6 +636,7 @@ export const getDoctorServicesByIdApi = asyncHandler(async (req, res) => {
           _id: 1,
           services: 1,
           clinicInfo: {
+            _id: 1,
             name: 1,
             address: 1,
             lat: 1,
@@ -661,20 +659,20 @@ export const getDoctorServicesByIdApi = asyncHandler(async (req, res) => {
       },
     ]);
 
-    // If there are no services found, we want to still return the clinics linked to this doctor.
     if (doctorServices.length === 0) {
       const clinics = await Clinic.aggregate([
         { $match: { doctorId: new mongoose.Types.ObjectId(doctorId) } },
         {
           $lookup: {
             from: "services",
-            localField: "_id", // Match clinic _id with the clinicId in services
+            localField: "_id",
             foreignField: "clinicId",
             as: "associatedServices",
           },
         },
         {
           $project: {
+            _id: 1,
             name: 1,
             address: 1,
             lat: 1,
@@ -685,7 +683,7 @@ export const getDoctorServicesByIdApi = asyncHandler(async (req, res) => {
             clinicPhotos: 1,
             workPhotos: 1,
             day: 1,
-            associatedServices: { $size: "$associatedServices" }, // Add a field to show the number of services associated with each clinic
+            associatedServices: { $size: "$associatedServices" },
           },
         },
       ]);
@@ -708,7 +706,7 @@ export const getDoctorServicesByIdApi = asyncHandler(async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Doctor services retrieved successfully.",
-      data: doctorServices[0], // Return the doctor services including the clinic info
+      data: doctorServices[0],
     });
   } catch (error) {
     console.error("Error fetching doctor services: ", error);
@@ -850,8 +848,6 @@ export const getUniqueCitiesApi = asyncHandler(async (req, res) => {
     });
   }
 });
-
-
 
 export const getTreatmentNamesByCityApi = asyncHandler(async (req, res) => {
   const { city } = req.params;
@@ -1041,7 +1037,6 @@ export const getSpecialtiesByTreatmentApi = asyncHandler(async (req, res) => {
   }
 });
 
-
 export const getDoctorsByCityTreatmentAndSpecialtyApi = asyncHandler(async (req, res) => {
   const { city, treatmentName, specialty } = req.params;
 
@@ -1126,5 +1121,85 @@ export const getDoctorsByCityTreatmentAndSpecialtyApi = asyncHandler(async (req,
       message: "Error fetching doctors.",
       error: error.message,
     });
+  }
+});
+
+export const getClinicDetailsByIdApi = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    // Fetch clinic by ID
+    const clinic = await Clinic.findById(id);
+
+    if (!clinic) {
+      return res.status(404).json({ message: "Clinic not found" });
+    }
+
+    // Fetch associated doctor by doctorId in clinic
+    const doctor = await Doctor.findById(clinic.doctorId);
+    if (!doctor) {
+      return res.status(404).json({ message: "Doctor not found" });
+    }
+
+    // Fetch all services associated with the clinic
+    const services = await Service.find({ clinicId: clinic._id });
+
+    // Fetch appointments for the clinic
+    const totalAppointments = await Appointment.countDocuments({ clinicId: clinic._id });
+    const todayAppointments = await Appointment.find({
+      clinicId: clinic._id,
+      appointmentDate: new Date().toISOString().split("T")[0], // Current date in YYYY-MM-DD format
+    });
+    const upcomingAppointments = await Appointment.find({
+      clinicId: clinic._id,
+      appointmentDate: { $gt: new Date().toISOString().split("T")[0] }, // Appointments scheduled after today
+    });
+
+    // Prepare response data
+    const responseData = {
+      status: true,
+      message: "Clinic details retrieved successfully",
+      clinic: {
+        name: clinic.name,
+        address: clinic.address,
+        contactNumber: clinic.contactNumber,
+        lat: clinic.lat,
+        long: clinic.long,
+        clinicPhotos: clinic.clinicPhotos,
+        workPhotos: clinic.workPhotos,
+        day: clinic.day,
+        city: clinic.city,
+        state: clinic.state,
+        pincode: clinic.fullAddress?.postcode, // Assuming postcode is in fullAddress
+      },
+      doctor: {
+        name: doctor.name,
+        highlights: doctor.highlights,
+        profileUrl: doctor.profileUrl,
+        experience: doctor.experience,
+        specialization: doctor.specialization,
+        degree: doctor.degree, // Added degree here
+      },
+      services: services.map((service) => ({
+        serviceId: service._id,
+        treatmentName: service.treatmentName,
+        description: service.description,
+        fees: service.fees,
+        duration: service.duration,
+        specialty: service.specialty,
+      })),
+      stats: {
+        totalAppointments: totalAppointments,
+        totalServices: services.length,
+        todayAppointments: todayAppointments.length,
+        upcomingAppointments: upcomingAppointments.length,
+      },
+    };
+
+    // Send response
+    res.json(responseData);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Server error" });
   }
 });

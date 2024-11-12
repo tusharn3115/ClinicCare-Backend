@@ -9,6 +9,7 @@ import {
   deleteClinicApi,
   deleteClinicPhotoApi,
   deleteMyDoctorServiceApi,
+  getDetailedAppointmentsApi,
   getMyClinicByIdApi,
   getMyClinicsApi,
   getMyselfDoctor,
@@ -142,5 +143,10 @@ router.route("/service/update-service/:id").post(
   updateDoctorServiceApi
 );
 router.route("/service/delete-service/:id").delete(DoctorVerifyMiddleware, deleteMyDoctorServiceApi);
+
+
+
+// appointment
+router.route("/appointment/get-today-appointment").get(DoctorVerifyMiddleware, getDetailedAppointmentsApi);
 
 export default router;

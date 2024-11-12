@@ -2,6 +2,7 @@ import { Router } from "express";
 import { validationResult } from "express-validator";
 import { forgetPasswordRequestOtp, loginOtpVerifyValidation, loginValidation, OtpVerificationValidation } from "../validators/Common.validator.js";
 import {
+  getClinicDetailsByIdApi,
   getDoctorsByCityTreatmentAndSpecialtyApi,
   getDoctorServicesByIdApi,
   getRandomOurDoctorApi,
@@ -70,4 +71,5 @@ router.route("/get-treatment-by-city/:city").get(getTreatmentNamesByCityApi);
 router.route("/get-specialties-by-treatment/:city/:treatmentName").get(getSpecialtiesByTreatmentApi);
 router.route("/get-doctors-by-city-treatment-specialty/:city/:treatmentName/:specialty").get(getDoctorsByCityTreatmentAndSpecialtyApi);
 
+router.route("/get-clinic-by-id/:id").get(getClinicDetailsByIdApi);
 export default router;

@@ -81,6 +81,39 @@ export const getAvailableTimeSlotApi = async (req, res) => {
   }
 };
 
+// Utility function to convert 12-hour time format to 24-hour IST Date object
+const convertToISTDate = (appointmentDate, appointmentTime) => {
+  const dateParts = appointmentDate.split("-"); // Split the appointmentDate into [year, month, day]
+  const [time, modifier] = appointmentTime.split(" "); // Split the time and AM/PM modifier
+  let [hours, minutes] = time.split(":").map(Number); // Extract hours and minutes from the time
+
+  // Adjust the time based on AM/PM
+  if (modifier === "PM" && hours !== 12) hours += 12; // Convert PM times to 24-hour format
+  if (modifier === "AM" && hours === 12) hours = 0; // Convert 12 AM to 00 hours (midnight)
+
+  // Create a Date object in UTC (will be adjusted later)
+  let appointmentDateTime = new Date(Date.UTC(
+    dateParts[0], // Year
+    dateParts[1] - 1, // Month (0-based)
+    dateParts[2], // Day
+    hours, // Hour (in 24-hour format)
+    minutes // Minute
+  ));
+
+  // Convert UTC time to IST (UTC +5:30)
+  const IST_OFFSET = 5.5 * 60 * 60 * 1000; // 5 hours 30 minutes in milliseconds
+  appointmentDateTime = new Date(appointmentDateTime.getTime() + IST_OFFSET);
+
+  return appointmentDateTime;
+};
+
+const selectedDate = "2024-11-14";
+const selectedTime = "07:00 pm"; // Input in 12-hour format
+
+const appointmentTimeFormat = convertToISTDate(selectedDate, selectedTime);
+console.log(appointmentTimeFormat); // This should now show the correct IST time
+
+
 export const bookAppointmentTempApi = async (req, res) => {
   const { selectedDate, selectedTime, serviceId } = req.body;
 
@@ -94,9 +127,8 @@ export const bookAppointmentTempApi = async (req, res) => {
       return res.status(404).json({ status: false, error: "Service not found" });
     }
 
-    const { clinicId, doctorId, duration, limit } = service; // Get the limit from the service
+    const { clinicId, doctorId, duration, limit } = service;
 
-    // Default limit to 3 if not specified in the service
     const bookingLimit = limit || 3;
 
     const clinic = await Clinic.findById(clinicId);
@@ -115,7 +147,6 @@ export const bookAppointmentTempApi = async (req, res) => {
     }
     const platformFee = platformFeeData.fees;
 
-    // Check if clinic is open on the selected date
     const dateObj = new Date(selectedDate);
     const dayOfWeek = dateObj.toLocaleString("en-US", { weekday: "long" }).toLowerCase();
     const clinicDay = clinic.day.find((day) => day.name.toLowerCase() === dayOfWeek);
@@ -124,7 +155,6 @@ export const bookAppointmentTempApi = async (req, res) => {
       return res.status(400).json({ status: false, message: "Clinic is closed on the selected date" });
     }
 
-    // Validate time within operating hours
     const startTime = new Date(`${selectedDate} ${clinicDay.openingTime}`);
     const endTime = new Date(`${selectedDate} ${clinicDay.closingTime}`);
     const appointmentTime = new Date(`${selectedDate} ${selectedTime.toLowerCase()}`);
@@ -133,7 +163,6 @@ export const bookAppointmentTempApi = async (req, res) => {
       return res.status(400).json({ status: false, message: "Selected time is outside clinic's operating hours" });
     }
 
-    // Check if appointment is not in the past if booking for today
     const isToday = new Date(selectedDate).toDateString() === new Date().toDateString();
     if (isToday && appointmentTime < new Date()) {
       return res.status(400).json({ status: false, message: "Selected time is in the past" });
@@ -164,8 +193,9 @@ export const bookAppointmentTempApi = async (req, res) => {
       userId: req.user._id,
     });
 
+    const appointmentTimeFormat = convertToISTDate(selectedDate, selectedTime); // Get IST time format
+
     if (existingAppointment) {
-      // Update existing appointment
       existingAppointment.clinicId = clinicId;
       existingAppointment.doctorId = doctorId;
       existingAppointment.serviceId = serviceId;
@@ -180,6 +210,7 @@ export const bookAppointmentTempApi = async (req, res) => {
       existingAppointment.appointmentTime = selectedTime.toLowerCase();
       existingAppointment.appointmentDuration = duration;
       existingAppointment.status = "pending";
+      existingAppointment.appointmentTimeFormat = appointmentTimeFormat;
 
       await existingAppointment.save();
 
@@ -190,7 +221,6 @@ export const bookAppointmentTempApi = async (req, res) => {
         platformFee,
       });
     } else {
-      // Create new appointment
       const newAppointment = new AppointmentTemp({
         userId: req.user._id,
         clinicId,
@@ -207,6 +237,7 @@ export const bookAppointmentTempApi = async (req, res) => {
         appointmentTime: selectedTime.toLowerCase(),
         appointmentDuration: duration,
         status: "pending",
+        appointmentTimeFormat, // Save the converted Date object in IST
       });
 
       await newAppointment.save();
