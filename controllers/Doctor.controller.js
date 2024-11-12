@@ -1181,25 +1181,41 @@ export const deleteMyDoctorServiceApi = async (req, res) => {
   }
 };
 
-const convertToMinutes = (time12h) => {
-  const [time, modifier] = time12h.split(" "); // Split into time and modifier (AM/PM)
-  let [hours, minutes] = time.split(":").map(Number); // Split into hours and minutes
-  
-  // Convert to 24-hour format internally
-  if (modifier === "PM" && hours !== 12) hours += 12;  // PM handling (except for 12 PM)
-  if (modifier === "AM" && hours === 12) hours = 0;    // Convert 12 AM to 0 hours (midnight)
-  
-  return hours * 60 + minutes;  // Return total minutes since midnight
+
+
+
+
+
+
+// Helper function to convert time string (HH:MM AM/PM) to minutes
+const convertToMinutes = (time) => {
+  const [timeStr, period] = time.split(' ');
+  const [hours, minutes] = timeStr.split(':').map(Number);
+  let totalMinutes = hours * 60 + minutes;
+
+  // If the time is PM and it's not 12 PM, add 12 hours (720 minutes)
+  if (period === 'pm' && hours !== 12) {
+    totalMinutes += 720;
+  }
+  // If it's AM and it's 12 AM, we need to set the hour to 0
+  if (period === 'am' && hours === 12) {
+    totalMinutes -= 720;
+  }
+
+  return totalMinutes;
 };
 
+// Get detailed appointments, including delayed ones
 export const getDetailedAppointmentsApi = asyncHandler(async (req, res) => {
   try {
     const doctorId = req.user._id;
     const today = new Date().toISOString().split("T")[0]; // Get today's date in YYYY-MM-DD format
+    const type = req.query.type?.trim(); // Get and trim type from query
+
+    // Pagination parameters
     const page = parseInt(req.query.page) || 1;
     const limit = parseInt(req.query.limit) || 10;
     const skip = (page - 1) * limit;
-    const type = req.query.type?.trim(); // Get and trim type from query
 
     // Base filter for today's appointments by the doctor
     let filter = {
@@ -1207,27 +1223,19 @@ export const getDetailedAppointmentsApi = asyncHandler(async (req, res) => {
       appointmentDate: today, // Only consider today's appointments
     };
 
+    // If the type is 'delayed', filter for pending appointments where the time has passed
+    if (type === "delayed") {
+      filter.status = "pending"; // Ensure we only look at pending appointments for delayed
+    } else if (type && type !== "all" && type !== "pending") {
+      // Handle other specific types like 'completed', 'rejected', or any other status
+      filter.status = type; // Directly use the type (e.g., 'completed', 'rejected', etc.)
+    }
+
     // Get the current time in IST (Asia/Kolkata timezone)
     const currentTimeInIST = new Date().toLocaleTimeString("en-IN", { hour12: true, timeZone: "Asia/Kolkata" });
     const currentTimeInMinutes = convertToMinutes(currentTimeInIST);
 
-    // Status filtering based on the 'type' query parameter
-    if (type === "completed") {
-      filter.status = "completed";
-    } else if (type === "pending") {
-      filter.status = "pending";
-    } else if (type === "rejected") {
-      filter.status = "rejected";
-    }
-
-    // Handle "delayed" type - this will be handled in filtering, not the status filter
-    if (type === "delayed") {
-      filter.status = "pending"; // Ensure we only look at pending appointments
-    } else if (type === "all") {
-      delete filter.status; // Remove status filter to fetch all statuses
-    }
-
-    // Query appointments based on the filter
+    // Query appointments based on the filter with pagination
     const appointments = await Appointment.find(filter)
       .select("appointmentNumber appointmentDate appointmentTime service clinicId userId status")
       .populate({
@@ -1240,40 +1248,56 @@ export const getDetailedAppointmentsApi = asyncHandler(async (req, res) => {
         model: Clinic,
         select: "address",
       })
-      .sort({ appointmentNumber: 1 })
-      .skip(skip)
-      .limit(limit)
+      .skip(skip) // Skip records based on current page
+      .limit(limit) // Limit the number of records per page
       .exec();
 
-    // Separate delayed appointments from pending ones
+    // Filter for delayed appointments (only if type === "delayed")
     const delayedAppointments = appointments.filter((appointment) => {
       const appointmentTimeInMinutes = convertToMinutes(appointment.appointmentTime);
-      // If the appointment's time has already passed and it is still pending
       return appointmentTimeInMinutes < currentTimeInMinutes && appointment.status === "pending";
     });
 
-    const pendingAppointments = appointments.filter((appointment) => {
-      const appointmentTimeInMinutes = convertToMinutes(appointment.appointmentTime);
-      // If the appointment is still in the future or its time is not passed yet
-      return appointmentTimeInMinutes >= currentTimeInMinutes && appointment.status === "pending";
-    });
+    if (type === "delayed") {
+      // Return delayed appointments in the required format including status
+      const data = delayedAppointments.map((appointment) => ({
+        appointmentId: appointment._id.toString(), // Convert ObjectId to string
+        appointmentNumber: appointment.appointmentNumber,
+        userName: appointment.userId?.name,
+        userDob: appointment.userId?.dob,
+        userProfileUrl: appointment.userId?.profileUrl,
+        treatmentName: appointment.service?.treatmentName,
+        specialty: appointment.service?.specialty,
+        clinicAddress: appointment.clinicId?.address,
+        appointmentDate: appointment.appointmentDate,
+        appointmentTime: appointment.appointmentTime,
+        status: appointment.status,
+      }));
 
-    const completedAppointments = appointments.filter((appointment) => appointment.status === "completed");
+      return res.status(200).json({
+        success: true,
+        message: "Delayed appointments retrieved successfully.",
+        data: data.length ? data : [],
+      });
+    }
 
-    // Count appointments for each status
-    const statusCountMap = {
-      total: appointments.length, // Total number of appointments for today
-      completed: completedAppointments.length,
-      rejected: appointments.filter(appointment => appointment.status === "rejected").length,
-      pending: pendingAppointments.length, // Exclude delayed ones from pending count
-      delayed: delayedAppointments.length, // Count only those that are delayed
-    };
+    // For "pending", we want to include only non-delayed pending appointments
+    let data = [];
 
-    // Adjust the pending count to exclude delayed appointments
-    statusCountMap.pending -= statusCountMap.delayed;
+    if (type === "pending") {
+      // Filter pending appointments to exclude delayed ones
+      data = appointments.filter(appointment => {
+        const appointmentTimeInMinutes = convertToMinutes(appointment.appointmentTime);
+        return appointment.status === "pending" && appointmentTimeInMinutes >= currentTimeInMinutes;
+      });
+    } else {
+      // For all other types (completed, rejected, etc.), return all the appointments matching the type
+      data = appointments.filter(appointment => appointment.status === type || type === "all");
+    }
 
-    const data = appointments.map((appointment) => ({
-      appointmentId: appointment._id,
+    // Format the data for response
+    const formattedData = data.map((appointment) => ({
+      appointmentId: appointment._id.toString(),
       appointmentNumber: appointment.appointmentNumber,
       userName: appointment.userId?.name,
       userDob: appointment.userId?.dob,
@@ -1288,13 +1312,12 @@ export const getDetailedAppointmentsApi = asyncHandler(async (req, res) => {
 
     // Pagination logic
     const totalAppointments = await Appointment.countDocuments({ doctorId, appointmentDate: today });
-    const totalPages = Math.ceil(totalAppointments / limit);
+    const totalPages = Math.ceil(totalAppointments / limit); // Assuming limit of 10 items per page
 
     return res.status(200).json({
       success: true,
       message: "Appointments retrieved successfully.",
-      data: data.length ? data : [],
-      statusCounts: statusCountMap, // Include status counts in response
+      data: formattedData.length ? formattedData : [],
       pagination: {
         currentPage: page,
         totalPages: totalPages,
@@ -1313,6 +1336,416 @@ export const getDetailedAppointmentsApi = asyncHandler(async (req, res) => {
     });
   }
 });
+
+
+
+export const getAppointmentStatsApi = asyncHandler(async (req, res) => {
+  try {
+    const doctorId = req.user._id;
+    const today = new Date().toISOString().split("T")[0]; // Get today's date in YYYY-MM-DD format
+
+    // Get the current time in IST (Asia/Kolkata timezone)
+    const currentTimeInIST = new Date().toLocaleTimeString("en-IN", { hour12: true, timeZone: "Asia/Kolkata" });
+    const currentTimeInMinutes = convertToMinutes(currentTimeInIST);
+
+    // Base filter for today's appointments by the doctor
+    const filter = {
+      doctorId,
+      appointmentDate: today, // Only consider today's appointments
+    };
+
+    // Query for all appointments for today
+    const appointments = await Appointment.find(filter)
+      .select("appointmentNumber appointmentDate appointmentTime service clinicId userId status")
+      .populate({
+        path: "userId",
+        model: User,
+        select: "name dob profileUrl",
+      })
+      .populate({
+        path: "clinicId",
+        model: Clinic,
+        select: "address",
+      })
+      .exec();
+
+    // Calculate the different types of orders
+    const totalOrders = appointments.length;
+
+    // Filter for pending appointments that are not delayed
+    const pendingOrdersNotDelayed = appointments.filter((appointment) => {
+      const appointmentTimeInMinutes = convertToMinutes(appointment.appointmentTime);
+      return appointment.status === "pending" && appointmentTimeInMinutes >= currentTimeInMinutes;
+    });
+
+    // Filter for delayed appointments (pending but with a time that has passed)
+    const delayedOrders = appointments.filter((appointment) => {
+      const appointmentTimeInMinutes = convertToMinutes(appointment.appointmentTime);
+      return appointment.status === "pending" && appointmentTimeInMinutes < currentTimeInMinutes;
+    });
+
+    // Filter for completed orders
+    const completedOrders = appointments.filter((appointment) => appointment.status === "completed");
+
+    // Filter for rejected orders
+    const rejectedOrders = appointments.filter((appointment) => appointment.status === "rejected");
+
+    // Calculate the counts for each status
+    const totalPendingOrdersNotDelayed = pendingOrdersNotDelayed.length;
+    const totalDelayedOrders = delayedOrders.length;
+    const totalCompletedOrders = completedOrders.length;
+    const totalRejectedOrders = rejectedOrders.length;
+
+    // Calculate total earnings from completed appointments only (using service.fees)
+    const totalEarningsToday = completedOrders.reduce((total, appointment) => {
+      // Ensure that service and fees exist
+      if (appointment.service && appointment.service.fees) {
+        return total + appointment.service.fees; // Accumulate service fees for completed appointments
+      }
+      return total;
+    }, 0);
+
+    return res.status(200).json({
+      success: true,
+      message: "Appointment stats retrieved successfully.",
+      data: {
+        totalOrders,
+        totalPendingOrdersNotDelayed,
+        totalDelayedOrders,
+        totalCompletedOrders,
+        totalRejectedOrders,
+        totalEarningsToday, // Earnings from completed appointments only
+      },
+    });
+  } catch (error) {
+    console.error("Error fetching appointment stats: ", error);
+    return res.status(500).json({
+      success: false,
+      message: "Error fetching appointment stats.",
+      error: error.message,
+    });
+  }
+});
+
+
+
+export const getTodayAppointmentByAppointmentNumber = asyncHandler(async (req, res) => {
+  try {
+    const doctorId = req.user._id;
+    const { appointmentNumber } = req.params;
+
+    // Check if the appointment number is provided and it's a valid number
+    if (!appointmentNumber || isNaN(appointmentNumber)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid or missing appointment number.",
+      });
+    }
+
+    // Get today's date in ISO string format to match the appointment date
+    const todayDate = new Date().toISOString().split("T")[0]; // Extract the date part in 'YYYY-MM-DD' format
+
+    // Create the filter to search for the specific appointment
+    const filter = {
+      doctorId,
+      appointmentNumber, // Appointment number exact match
+      appointmentDate: todayDate, // Filter for today's date
+    };
+
+    // Fetch the appointment by appointment number and today's date
+    const appointment = await Appointment.findOne(filter)
+      .select("appointmentNumber appointmentDate appointmentTime service clinicId userId status")
+      .populate({
+        path: "userId",
+        model: User,
+        select: "name dob profileUrl gender",
+      })
+      .populate({
+        path: "clinicId",
+        model: Clinic,
+        select: "address",
+      })
+      .exec();
+
+    // Check if the appointment was found
+    if (!appointment) {
+      return res.status(200).json({
+        success: true,
+        message: "No appointment found for today's date with the given appointment number.",
+        data: [],
+      });
+    }
+
+    // Format the data for response
+    const formattedData = {
+      appointmentId: appointment._id.toString(),
+      appointmentNumber: appointment.appointmentNumber,
+      userName: appointment.userId?.name,
+      userDob: appointment.userId?.dob,
+      userProfileUrl: appointment.userId?.profileUrl,
+      userGender: appointment.userId?.gender,
+      treatmentName: appointment.service?.treatmentName,
+      specialty: appointment.service?.specialty,
+      clinicAddress: appointment.clinicId?.address,
+      appointmentDate: appointment.appointmentDate,
+      appointmentTime: appointment.appointmentTime,
+      status: appointment.status,
+    };
+
+    // Return the appointment data
+    return res.status(200).json({
+      success: true,
+      message: "Appointment retrieved successfully.",
+      data: [formattedData], // Return the data as an array for consistency
+    });
+  } catch (error) {
+    console.error("Error fetching today's appointment by appointment number: ", error);
+    return res.status(500).json({
+      success: false,
+      message: "Error fetching today's appointment by appointment number.",
+      error: error.message,
+    });
+  }
+});
+
+export const getTodayAppointmentsByUserName = asyncHandler(async (req, res) => {
+  try {
+    const doctorId = req.user._id;
+    const { userName } = req.params;
+
+    // Ensure userName is provided and is a string
+    if (!userName || typeof userName !== "string") {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid or missing user name.",
+      });
+    }
+
+    // Trim userName to avoid leading/trailing spaces and convert to lowercase for comparison
+    const trimmedUserName = userName.trim().toLowerCase();
+
+    // Get today's date in ISO string format to match the appointment date
+    const todayDate = new Date().toISOString().split("T")[0]; // Extract the date part in 'YYYY-MM-DD' format
+
+    // Fetch appointments by doctorId and today's date
+    const appointments = await Appointment.find({
+      doctorId,
+      appointmentDate: todayDate,
+    })
+      .select("appointmentNumber appointmentDate appointmentTime service clinicId userId status")
+      .populate({
+        path: "clinicId",
+        model: Clinic,
+        select: "address",
+      })
+      .exec();
+
+
+    const filteredAppointments = [];
+    for (const appointment of appointments) {
+      // Fetch the user details for each appointment
+      const user = await User.findById(appointment.userId).select("name dob profileUrl gender");
+
+      // Check if the user's name (lowercase) matches the trimmed search name
+      if (user && user.name.toLowerCase().includes(trimmedUserName)) {
+        filteredAppointments.push({
+          appointmentId: appointment._id.toString(),
+          appointmentNumber: appointment.appointmentNumber,
+          userName: user.name,
+          userDob: user.dob,
+          userProfileUrl: user.profileUrl,
+          userGender: user.gender,
+          treatmentName: appointment.service?.treatmentName,
+          specialty: appointment.service?.specialty,
+          clinicAddress: appointment.clinicId?.address,
+          appointmentDate: appointment.appointmentDate,
+          appointmentTime: appointment.appointmentTime,
+          status: appointment.status,
+        });
+      }
+    }
+
+    // Return results
+    if (filteredAppointments.length === 0) {
+      return res.status(200).json({
+        success: true,
+        message: "No appointments found for the given user name on today's date.",
+        data: [],
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Appointments retrieved successfully.",
+      data: filteredAppointments,
+    });
+  } catch (error) {
+    console.error("Error fetching today's appointments by user name: ", error);
+    return res.status(500).json({
+      success: false,
+      message: "Error fetching today's appointments by user name.",
+      error: error.message,
+    });
+  }
+});
+
+
+
+
+export const getTodayAppointmentsByTreatmentName = asyncHandler(async (req, res) => {
+  try {
+    const doctorId = req.user._id;
+    const { treatmentName } = req.params;
+
+    // Ensure treatmentName is provided and is a string
+    if (!treatmentName || typeof treatmentName !== "string") {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid or missing treatment name.",
+      });
+    }
+
+    // Get today's date in ISO string format to match the appointment date
+    const todayDate = new Date().toISOString().split("T")[0]; // Extract the date part in 'YYYY-MM-DD' format
+
+    // Create the filter to search for appointments by treatment name and today's date
+    const filter = {
+      doctorId,
+      appointmentDate: todayDate, // Filter for today's date
+      "service.treatmentName": { $regex: treatmentName, $options: 'i' }, // Case-insensitive match on treatment name
+    };
+
+    // Fetch the appointments by treatment name and today's date
+    const appointments = await Appointment.find(filter)
+      .select("appointmentNumber appointmentDate appointmentTime service clinicId userId status")
+      .populate({
+        path: "userId",
+        model: User,
+        select: "name dob profileUrl gender", // Populate user data
+      })
+      .populate({
+        path: "clinicId",
+        model: Clinic,
+        select: "address",
+      })
+      .exec();
+
+    // If no appointments are found, return empty array with success message
+    if (appointments.length === 0) {
+      return res.status(200).json({
+        success: true,
+        message: "No appointments found for the given treatment name on today's date.",
+        data: [],
+      });
+    }
+
+    // Format the data for response
+    const formattedData = appointments.map((appointment) => ({
+      appointmentId: appointment._id.toString(),
+      appointmentNumber: appointment.appointmentNumber,
+      userName: appointment.userId?.name,
+      userDob: appointment.userId?.dob,
+      userProfileUrl: appointment.userId?.profileUrl,
+      userGender: appointment.userId?.gender,
+      treatmentName: appointment.service?.treatmentName,
+      specialty: appointment.service?.specialty,
+      clinicAddress: appointment.clinicId?.address,
+      appointmentDate: appointment.appointmentDate,
+      appointmentTime: appointment.appointmentTime,
+      status: appointment.status,
+    }));
+
+    // Return the appointment data
+    return res.status(200).json({
+      success: true,
+      message: "Appointments retrieved successfully.",
+      data: formattedData, // Return the data as an array
+    });
+  } catch (error) {
+    console.error("Error fetching today's appointments by treatment name: ", error);
+    return res.status(500).json({
+      success: false,
+      message: "Error fetching today's appointments by treatment name.",
+      error: error.message,
+    });
+  }
+});
+
+
+
+
+export const searchTodayAppointmentsByTime = asyncHandler(async (req, res) => {
+  try {
+    let { time } = req.params;
+    time = decodeURIComponent(time); 
+
+    const normalizedTime = normalizeTimeFormat(time);
+
+    const filter = {
+      appointmentTime: normalizedTime, 
+    };
+
+    // Fetch the appointments from the database
+    const appointments = await Appointment.find(filter)
+      .select("appointmentNumber appointmentDate appointmentTime service clinicId userId status")
+      .populate({
+        path: "userId",
+        model: "User",
+        select: "name dob profileUrl gender", 
+      })
+      .populate({
+        path: "clinicId",
+        model: "Clinic",
+        select: "address", 
+      })
+      .exec();
+
+    const formattedData = appointments.map((appointment) => ({
+      appointmentId: appointment._id.toString(),
+      appointmentNumber: appointment.appointmentNumber,
+      userName: appointment.userId?.name, // User's name
+      userDob: appointment.userId?.dob, // User's date of birth
+      userProfileUrl: appointment.userId?.profileUrl, // User's profile image URL
+      userGender: appointment.userId?.gender, // User's gender
+      treatmentName: appointment.service?.treatmentName, // Treatment name from service
+      specialty: appointment.service?.specialty, // Specialty of the service
+      clinicAddress: appointment.clinicId?.address, // Address of the clinic
+      appointmentDate: appointment.appointmentDate, // Appointment date
+      appointmentTime: appointment.appointmentTime, // Appointment time
+      status: appointment.status, // Status of the appointment
+    }));
+
+    // Return the formatted data as the response
+    return res.status(200).json({
+      success: true,
+      message: "Appointments retrieved successfully.",
+      data: formattedData, // Return the formatted data
+    });
+  } catch (error) {
+    console.error("Error fetching appointments by time:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Error fetching appointments by time.",
+      error: error.message,
+    });
+  }
+});
+
+// Helper function to normalize time format (ensuring leading zero for single digits)
+function normalizeTimeFormat(time) {
+  const match = time.match(/^(\d{1,2}):(\d{2})\s(AM|PM)$/i);
+  if (match) {
+    const hour = match[1].padStart(2, '0'); // Add leading zero for hours like 4 -> 04
+    const minute = match[2];
+    const period = match[3].toLowerCase(); // Make 'AM' or 'PM' lowercase
+    return `${hour}:${minute} ${period}`; // Format as '04:00 pm'
+  }
+  return time; // If format doesn't match, return the original value (you can add more validation if needed)
+}
+
+
+
+
 
 
 

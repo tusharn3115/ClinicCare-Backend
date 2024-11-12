@@ -1,6 +1,4 @@
-import Admin from "../models/Admin.model.js";
 import Doctor from "../models/Doctor.model.js";
-import User from "../models/User.model.js";
 import Clinic from "../models/Clinic.model.js";
 import Service from "../models/Services.model.js";
 import Appointment from "../models/Appointment.model.js";
