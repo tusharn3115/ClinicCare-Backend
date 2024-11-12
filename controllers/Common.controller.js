@@ -4,12 +4,14 @@ import Doctor from "../models/Doctor.model.js";
 import User from "../models/User.model.js";
 import Appointment from "../models/Appointment.model.js";
 import Clinic from "../models/Clinic.model.js";
+import Transaction from "../models/Transaction.model.js";
 import jwt from "jsonwebtoken";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { userVerificationTemplate } from "../utils/EmailTemplate/OtpTemplateTheme.js";
 import { sendEmail } from "../utils/SendEmail.js";
 import Service from "../models/Services.model.js";
 import mongoose from "mongoose";
+import Patient from "../models/Patient.model.js";
 export const requestPasswordResetOtpApi = async (req, res) => {
   const { email } = req.body;
 
@@ -1203,3 +1205,34 @@ export const getClinicDetailsByIdApi = asyncHandler(async (req, res) => {
     res.status(500).json({ message: "Server error" });
   }
 });
+
+
+export const getTotalPlatformStatsApi=asyncHandler(async(req,res)=>{
+  try {
+    // Fetch totals for each entity
+    const totalClinics = await Clinic.countDocuments();
+    const totalDoctors = await Doctor.countDocuments();
+    const totalPatients = await Patient.countDocuments();
+    const totalAppointments = await Appointment.countDocuments();
+    const totalTransactions = await Transaction.countDocuments();
+    const totalUsers = await User.countDocuments();
+    const totalServices = await Service.countDocuments();
+
+    // Return the totals as a JSON response
+    return res.status(200).json({
+      totalClinics,
+      totalDoctors,
+      totalPatients,
+      totalAppointments,
+      totalTransactions,
+      totalUsers,
+      totalServices,
+      status:true,
+      message:"all stats fetched"
+    });
+
+  } catch (error) {
+    console.error("Error calculating totals:", error);
+    return res.status(500).json({ message: "An error occurred while calculating totals" });
+  }
+})

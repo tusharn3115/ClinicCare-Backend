@@ -7,6 +7,7 @@ import {
   getDoctorServicesByIdApi,
   getRandomOurDoctorApi,
   getSpecialtiesByTreatmentApi,
+  getTotalPlatformStatsApi,
   getTreatmentNamesByCityApi,
   getUniqueCitiesApi,
   LoginApi,
@@ -72,4 +73,5 @@ router.route("/get-specialties-by-treatment/:city/:treatmentName").get(getSpecia
 router.route("/get-doctors-by-city-treatment-specialty/:city/:treatmentName/:specialty").get(getDoctorsByCityTreatmentAndSpecialtyApi);
 
 router.route("/get-clinic-by-id/:id").get(getClinicDetailsByIdApi);
+router.route("/get-platform-stats").get(getTotalPlatformStatsApi);
 export default router;
