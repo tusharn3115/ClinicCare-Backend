@@ -4,6 +4,7 @@ import Service from "../models/Services.model.js";
 import Appointment from "../models/Appointment.model.js";
 import AppointmentTemp from "../models/AppointmentTemp.model.js";
 import PlatformFee from "../models/PlatformFee.model.js";
+import moment from 'moment-timezone';
 
 // return available time slot
 export const getAvailableTimeSlotApi = async (req, res) => {
@@ -26,20 +27,16 @@ export const getAvailableTimeSlotApi = async (req, res) => {
       return res.status(404).json({ status: false, error: "Clinic not found" });
     }
 
-    const dateObj = new Date(`${date}T00:00:00+05:30`);
-console.log(dateObj)
-    const dayOfWeek = dateObj.toLocaleString("en-US", { weekday: "long" }).toLowerCase();
+    const dateObj = moment.tz(`${date}T00:00:00`, "Asia/Kolkata");
+    const dayOfWeek = dateObj.format("dddd").toLowerCase();
     const clinicDay = clinic.day.find((day) => day.name.toLowerCase() === dayOfWeek);
-    console.log(dayOfWeek)
-
+console.log(dayOfWeek)
     if (!clinicDay || clinicDay.status !== "open") {
       return res.status(400).json({ status: false, error: "Clinic is closed on the selected date" });
     }
 
     const startTime = new Date(`${date} ${clinicDay.openingTime} +05:30`);
     const endTime = new Date(`${date} ${clinicDay.closingTime} +05:30`);
-    console.log(startTime)
-    console.log(endTime)
 
     let timeSlots = [];
     let currentTime = new Date(startTime);
@@ -47,7 +44,6 @@ console.log(dateObj)
     while (currentTime < endTime) {
       const timeSlot = currentTime.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
       timeSlots.push(timeSlot);
-      console.log(currentTime,endTime)
       currentTime.setMinutes(currentTime.getMinutes() + parseInt(duration));
     }
 
@@ -67,7 +63,6 @@ console.log(dateObj)
 
     const availableTimeSlots = timeSlots.filter((slot) => {
       const currentSlotTime = new Date(`${date} ${slot} +05:30`);
-      console.log(currentSlotTime)
       const isToday = new Date().toISOString().slice(0, 10) === date;
 
       if (isToday && currentSlotTime < new Date()) {
