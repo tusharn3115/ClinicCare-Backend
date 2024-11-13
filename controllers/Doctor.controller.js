@@ -1609,7 +1609,6 @@ export const getTodayAppointmentsByTreatmentName = asyncHandler(async (req, res)
     const doctorId = req.user._id;
     const { treatmentName } = req.params;
 
-    // Ensure treatmentName is provided and is a string
     if (!treatmentName || typeof treatmentName !== "string") {
       return res.status(400).json({
         success: false,
@@ -1617,23 +1616,20 @@ export const getTodayAppointmentsByTreatmentName = asyncHandler(async (req, res)
       });
     }
 
-    // Get today's date in ISO string format to match the appointment date
-    const todayDate = new Date().toISOString().split("T")[0]; // Extract the date part in 'YYYY-MM-DD' format
+    const todayDate = new Date().toISOString().split("T")[0];
 
-    // Create the filter to search for appointments by treatment name and today's date
     const filter = {
       doctorId,
-      appointmentDate: todayDate, // Filter for today's date
-      "service.treatmentName": { $regex: treatmentName, $options: "i" }, // Case-insensitive match on treatment name
+      appointmentDate: todayDate,
+      "service.treatmentName": { $regex: treatmentName, $options: "i" },
     };
 
-    // Fetch the appointments by treatment name and today's date
     const appointments = await Appointment.find(filter)
       .select("appointmentNumber appointmentDate appointmentTime service clinicId userId status")
       .populate({
         path: "userId",
         model: User,
-        select: "name dob profileUrl gender", // Populate user data
+        select: "name dob profileUrl gender",
       })
       .populate({
         path: "clinicId",
@@ -1642,7 +1638,6 @@ export const getTodayAppointmentsByTreatmentName = asyncHandler(async (req, res)
       })
       .exec();
 
-    // If no appointments are found, return empty array with success message
     if (appointments.length === 0) {
       return res.status(200).json({
         success: true,
@@ -1651,7 +1646,6 @@ export const getTodayAppointmentsByTreatmentName = asyncHandler(async (req, res)
       });
     }
 
-    // Format the data for response
     const formattedData = appointments.map((appointment) => ({
       appointmentId: appointment._id.toString(),
       appointmentNumber: appointment.appointmentNumber,
@@ -1667,11 +1661,10 @@ export const getTodayAppointmentsByTreatmentName = asyncHandler(async (req, res)
       status: appointment.status,
     }));
 
-    // Return the appointment data
     return res.status(200).json({
       success: true,
       message: "Appointments retrieved successfully.",
-      data: formattedData, // Return the data as an array
+      data: formattedData,
     });
   } catch (error) {
     console.error("Error fetching today's appointments by treatment name: ", error);
@@ -1683,25 +1676,22 @@ export const getTodayAppointmentsByTreatmentName = asyncHandler(async (req, res)
   }
 });
 
+
 export const searchTodayAppointmentsByTime = asyncHandler(async (req, res) => {
   try {
     let { time } = req.params;
-    time = decodeURIComponent(time);  // Decode the URL-encoded time string
+    time = decodeURIComponent(time);
 
-    // Normalize the time format (e.g., '05.00 pm' -> '05:00 pm')
     const normalizedTime = normalizeTimeFormat(time);
 
-    // Get today's date in the correct 'YYYY-MM-DD' format for Asia/Kolkata timezone
     const todayDate = moment.tz("Asia/Kolkata").format("YYYY-MM-DD");
 
-    // Set up the filter to fetch today's appointments for the logged-in doctor
     const filter = {
-      doctorId: req.user._id,  // Ensure we are fetching appointments only for the logged-in doctor
-      appointmentDate: todayDate,  // Filter by today's date
-      appointmentTime: normalizedTime,  // Filter by the appointment time
+      doctorId: req.user._id,
+      appointmentDate: todayDate,
+      appointmentTime: normalizedTime,
     };
 
-    // Fetch appointments from the database based on the filter
     const appointments = await Appointment.find(filter)
       .select("appointmentNumber appointmentDate appointmentTime service clinicId userId status")
       .populate({
@@ -1716,27 +1706,25 @@ export const searchTodayAppointmentsByTime = asyncHandler(async (req, res) => {
       })
       .exec();
 
-    // Format the fetched appointments for the response
     const formattedData = appointments.map((appointment) => ({
       appointmentId: appointment._id.toString(),
       appointmentNumber: appointment.appointmentNumber,
-      userName: appointment.userId?.name, // User's name
-      userDob: appointment.userId?.dob, // User's date of birth
-      userProfileUrl: appointment.userId?.profileUrl, // User's profile image URL
-      userGender: appointment.userId?.gender, // User's gender
-      treatmentName: appointment.service?.treatmentName, // Treatment name from service
-      specialty: appointment.service?.specialty, // Specialty of the service
-      clinicAddress: appointment.clinicId?.address, // Address of the clinic
-      appointmentDate: appointment.appointmentDate, // Appointment date
-      appointmentTime: appointment.appointmentTime, // Appointment time
-      status: appointment.status, // Status of the appointment
+      userName: appointment.userId?.name,
+      userDob: appointment.userId?.dob,
+      userProfileUrl: appointment.userId?.profileUrl,
+      userGender: appointment.userId?.gender,
+      treatmentName: appointment.service?.treatmentName,
+      specialty: appointment.service?.specialty,
+      clinicAddress: appointment.clinicId?.address,
+      appointmentDate: appointment.appointmentDate,
+      appointmentTime: appointment.appointmentTime,
+      status: appointment.status,
     }));
 
-    // Return the formatted data as the response
     return res.status(200).json({
       success: true,
       message: "Appointments retrieved successfully.",
-      data: formattedData, // Return the formatted data
+      data: formattedData,
     });
   } catch (error) {
     console.error("Error fetching appointments by time:", error);
@@ -1747,6 +1735,7 @@ export const searchTodayAppointmentsByTime = asyncHandler(async (req, res) => {
     });
   }
 });
+
 
 // Helper function to normalize time format (ensuring leading zero for single digits)
 function normalizeTimeFormat(time) {

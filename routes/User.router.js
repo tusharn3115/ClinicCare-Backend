@@ -1,8 +1,8 @@
 import { Router } from "express";
 import { validationResult } from "express-validator";
-import { userRegisterValidation } from "../validators/User.validator.js";
+import { userRegisterValidation, userUpdateValidation } from "../validators/User.validator.js";
 import { upload } from "../middlewares/multer.middleware.js";
-import { getPlatformFeeApi, getServiceByIdApi, getServicesByDoctorIdApi, userRegisterApi, verifyUserEmailApi } from "../controllers/User.controller.js";
+import { getActiveUserDetailApi, getPlatformFeeApi, getServiceByIdApi, getServicesByDoctorIdApi, updateMeUserByIdApi, uploadUserProfileImageApi, userRegisterApi, verifyUserEmailApi } from "../controllers/User.controller.js";
 import { UserVerifyMiddleware } from "../middlewares/UserVerify.middleware.js";
 
 const router = Router();
@@ -30,8 +30,41 @@ router.route("/create-account").post(
 );
 
 router.get("/verify-user-email", verifyUserEmailApi);
-router.get("/service/get-service-by-id/:id", UserVerifyMiddleware,getServiceByIdApi);
-router.get("/service/get-platform-fee", UserVerifyMiddleware,getPlatformFeeApi);
-router.get("/service/get-service/:doctorId",getServicesByDoctorIdApi);
+router.get("/service/get-service-by-id/:id", UserVerifyMiddleware, getServiceByIdApi);
+router.get("/service/get-platform-fee", UserVerifyMiddleware, getPlatformFeeApi);
+router.get("/service/get-service/:doctorId", getServicesByDoctorIdApi);
+
+// user
+router.get("/get-me", UserVerifyMiddleware, getActiveUserDetailApi);
+router.patch(
+  "/update-my-general-details",
+  userUpdateValidation,
+  (req, res, next) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ success: false, message: errors.array() });
+    }
+
+    next();
+  },
+  UserVerifyMiddleware,
+  updateMeUserByIdApi
+);
+// update profile
+router.route("/update-my-profile").patch(
+  upload.single("profileImage"),
+  (req, res, next) => {
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        message: "Profile image is required. Please upload a profile image.",
+      });
+    }
+
+    next();
+  },
+  UserVerifyMiddleware,
+  uploadUserProfileImageApi
+);
 
 export default router;

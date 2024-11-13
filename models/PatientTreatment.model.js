@@ -6,7 +6,6 @@ const { Schema } = mongoose;
 const MedicationSchema = new Schema({
   name: { type: String, required: true },
   dosage: { type: String, required: true },
-  frequency: { type: String },
   route: { type: String },
   duration: { type: Number },
 });
@@ -14,19 +13,13 @@ const MedicationSchema = new Schema({
 // Treatment Details Schema for more modularity
 const TreatmentDetailSchema = new Schema(
   {
-    diagnosis: { type: String, required: true },
-    treatmentPlan: { type: String, required: true },
     medications: [MedicationSchema],
     followUpDate: { type: Date },
     notes: { type: String },
     serviceId: { type: Schema.Types.ObjectId, ref: "Service", required: true },
     appointmentId: { type: Schema.Types.ObjectId, ref: "Appointment", required: true },
     diseaseName: { type: String, required: true },
-    status: {
-      type: String,
-      enum: ["in progress", "completed", "paused"],
-      default: "in progress",
-    },
+   
     treatmentOutcome: { type: String },
   },
   { timestamps: true }

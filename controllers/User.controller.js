@@ -7,6 +7,13 @@ import { v2 as cloudinary } from "cloudinary";
 import { sendEmail } from "../utils/SendEmail.js";
 import { userVerificationTemplate } from "../utils/EmailTemplate/OtpTemplateTheme.js";
 import jwt from "jsonwebtoken";
+import { uploadOnCloudinary } from "../utils/Cloudinary.js";
+
+cloudinary.config({
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+  api_key: process.env.CLOUDINARY_API_KEY,
+  api_secret: process.env.CLOUDINARY_API_SECRET,
+});
 import PlatformFee from "../models/PlatformFee.model.js";
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -226,3 +233,158 @@ export const getServicesByDoctorIdApi = async (req, res) => {
     res.status(500).json({ message: "Server error" });
   }
 };
+
+// user
+export const getActiveUserDetailApi = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id).select("-password -tokenVersion -createdAt -isVerified -lastActiveAt -status -__v -updatedAt");
+    if (!user) {
+      return res.status(404).json({ error: "User not found" });
+    }
+    res.status(200).json(user);
+  } catch (error) {
+    res.status(500).json({ error: "Server error" });
+  }
+};
+
+// update user
+export const updateMeUserByIdApi = async (req, res) => {
+  try {
+    const userId = req.user._id;
+
+    // Fields allowed to be updated
+    const allowedUpdates = ["name", "dob", "gender", "email", "mobile", "pincode", "bloodGroup", "address", "city", "state", "country"];
+    const updates = {};
+
+    // Only include allowed fields in the update
+    allowedUpdates.forEach((field) => {
+      if (req.body[field] !== undefined) {
+        updates[field] = req.body[field];
+      }
+    });
+
+    // Check if the user is trying to update email or mobile
+    const { email, mobile } = updates;
+    const user = await User.findById(userId);
+
+    if ((email && email !== user.email) || (mobile && mobile !== user.mobile)) {
+      // Check if the new email or mobile exists in User, Admin, or Doctor collections
+      const [existingUser, existingAdmin, existingDoctor] = await Promise.all([
+        User.findOne({ _id: { $ne: userId }, $or: [{ email }, { mobile }] }),
+        Admin.findOne({ $or: [{ email }, { mobile }] }),
+        Doctor.findOne({ $or: [{ email }, { mobile }] }),
+      ]);
+
+      if (existingUser || existingAdmin || existingDoctor) {
+        return res.status(400).json({
+          status: false,
+          message: "Email or mobile already in use by another user",
+        });
+      }
+    }
+
+    // Update user in the database
+    const updatedUser = await User.findByIdAndUpdate(userId, updates, {
+      new: true,
+      runValidators: true,
+    }).select("-password -isVerified -status -tokenVersion -lastActiveAt");
+
+    if (!updatedUser) {
+      return res.status(404).json({
+        status: false,
+        message: "User not found",
+      });
+    }
+
+    res.status(200).json({
+      status: true,
+      message: "User details updated successfully",
+      data: updatedUser,
+    });
+  } catch (error) {
+    res.status(500).json({
+      status: false,
+      message: "Failed to update user details",
+    });
+  }
+};
+
+const getPublicIdFromUrl = (url) => {
+  const urlParts = url.split("/");
+  return urlParts
+    .slice(7)
+    .join("/")
+    .replace(/\.\w+$/, "");
+};
+// update profile
+export const uploadUserProfileImageApi = asyncHandler(async (req, res) => {
+  try {
+    // Check if a file is uploaded
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        message: "Please upload a profile image.",
+      });
+    }
+
+    const userId = req.user._id;
+
+    const isVerified = req.user.isVerified;
+
+    // Check if the user is verified
+    if (!isVerified) {
+      return res.status(400).json({
+        success: false,
+        message: "You must verify your account to update the profile image.",
+      });
+    }
+
+    // Find the user
+    const user = await User.findById(userId);
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found.",
+      });
+    }
+
+    // If the user already has a profile image, delete the old one from Cloudinary
+    const publicId = getPublicIdFromUrl(user.profileUrl);
+
+    if (user.profileUrl) {
+      await cloudinary.uploader.destroy(publicId, { resource_type: "image" });
+    }
+
+    // Upload the new profile image to Cloudinary
+    const profileImageFile = req.file; // Single file
+
+    const uploadResponse = await cloudinary.uploader.upload(profileImageFile.path, {
+      resource_type: "auto",
+      folder: "clinicCare",
+    });
+    if (uploadResponse.secure_url) {
+      const profileImageUrl = uploadResponse.secure_url;
+
+      user.profileUrl = profileImageUrl;
+
+      await user.save();
+
+      return res.status(200).json({
+        success: true,
+        message: "Profile image updated successfully.",
+        profileUrl: profileImageUrl,
+      });
+    } else {
+      throw new Error("Failed to upload profile image to Cloudinary.");
+    }
+  } catch (error) {
+    console.error("Error uploading profile image: ", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Error in uploading profile image.",
+      error: error.message,
+    });
+  }
+});
