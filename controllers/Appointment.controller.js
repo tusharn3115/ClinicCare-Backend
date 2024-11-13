@@ -34,17 +34,18 @@ export const getAvailableTimeSlotApi = async (req, res) => {
     if (!clinicDay || clinicDay.status !== "open") {
       return res.status(400).json({ status: false, error: "Clinic is closed on the selected date" });
     }
-    const endTime = moment.tz(`${date} ${clinicDay.closingTime}`, "YYYY-MM-DD HH:mm", "Asia/Kolkata").utc().toDate();
+    const startTime = moment.tz(`${date} ${clinicDay.openingTime}`, "YYYY-MM-DD HH:mm", "Asia/Kolkata");
+    const endTime = moment.tz(`${date} ${clinicDay.closingTime}`, "YYYY-MM-DD HH:mm", "Asia/Kolkata");
 
-    const startTime = moment.tz(`${date} ${clinicDay.openingTime}`, "YYYY-MM-DD HH:mm", "Asia/Kolkata"); // 24-hour format
+    console.log("startTime:", startTime.format("YYYY-MM-DD HH:mm:ss"));
+    console.log("endTime:", endTime.format("YYYY-MM-DD HH:mm:ss"));
 
     let timeSlots = [];
     let currentTime = startTime.clone();
 
-    while (currentTime.hour() < 18) {
+    while (currentTime.isBefore(endTime) || currentTime.isSame(endTime)) {
       const timeSlot = currentTime.format("hh:mm A");
       timeSlots.push(timeSlot);
-
       currentTime.add(duration, "minutes");
     }
 
