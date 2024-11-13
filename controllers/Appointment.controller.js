@@ -37,9 +37,6 @@ export const getAvailableTimeSlotApi = async (req, res) => {
     const startTime = moment.tz(`${date} ${clinicDay.openingTime}`, "YYYY-MM-DD HH:mm", "Asia/Kolkata");
     const endTime = moment.tz(`${date} ${clinicDay.closingTime}`, "YYYY-MM-DD HH:mm", "Asia/Kolkata");
 
-    console.log("startTime:", startTime.format("YYYY-MM-DD HH:mm:ss"));
-    console.log("endTime:", endTime.format("YYYY-MM-DD HH:mm:ss"));
-
     let timeSlots = [];
     let currentTime = startTime.clone();
 
@@ -64,20 +61,13 @@ export const getAvailableTimeSlotApi = async (req, res) => {
     }, {});
 
     const availableTimeSlots = timeSlots.filter((slot) => {
-      // Parse the slot time correctly in Asia/Kolkata timezone
       const currentSlotTime = moment.tz(`${date} ${slot}`, "YYYY-MM-DD hh:mm A", "Asia/Kolkata");
 
-      // console.log("Current Slot Time in Asia/Kolkata:",slot, currentSlotTime.format());
-
-      // Check if today in Asia/Kolkata timezone
       const isToday = moment().tz("Asia/Kolkata").format("YYYY-MM-DD") === date;
-      // console.log(isToday,currentSlotTime.isBefore(moment().tz("Asia/Kolkata")))
-      // Skip past slots if the date is today and the slot time has already passed
       if (isToday && currentSlotTime.isBefore(moment().tz("Asia/Kolkata"))) {
         return false;
       }
 
-      // Check if the slot is available based on the appointment count
       const isAvailable = (appointmentCounts[slot] || 0) < limit;
       return isAvailable;
     });
