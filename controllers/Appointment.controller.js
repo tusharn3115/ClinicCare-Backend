@@ -27,9 +27,10 @@ export const getAvailableTimeSlotApi = async (req, res) => {
     }
 
     const dateObj = new Date(`${date}T00:00:00+05:30`);
-
+console.log(dateObj)
     const dayOfWeek = dateObj.toLocaleString("en-US", { weekday: "long" }).toLowerCase();
     const clinicDay = clinic.day.find((day) => day.name.toLowerCase() === dayOfWeek);
+    console.log(dayOfWeek)
 
     if (!clinicDay || clinicDay.status !== "open") {
       return res.status(400).json({ status: false, error: "Clinic is closed on the selected date" });
@@ -37,6 +38,8 @@ export const getAvailableTimeSlotApi = async (req, res) => {
 
     const startTime = new Date(`${date} ${clinicDay.openingTime} +05:30`);
     const endTime = new Date(`${date} ${clinicDay.closingTime} +05:30`);
+    console.log(startTime)
+    console.log(endTime)
 
     let timeSlots = [];
     let currentTime = new Date(startTime);
@@ -44,6 +47,7 @@ export const getAvailableTimeSlotApi = async (req, res) => {
     while (currentTime < endTime) {
       const timeSlot = currentTime.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
       timeSlots.push(timeSlot);
+      console.log(currentTime,endTime)
       currentTime.setMinutes(currentTime.getMinutes() + parseInt(duration));
     }
 
@@ -63,6 +67,7 @@ export const getAvailableTimeSlotApi = async (req, res) => {
 
     const availableTimeSlots = timeSlots.filter((slot) => {
       const currentSlotTime = new Date(`${date} ${slot} +05:30`);
+      console.log(currentSlotTime)
       const isToday = new Date().toISOString().slice(0, 10) === date;
 
       if (isToday && currentSlotTime < new Date()) {
