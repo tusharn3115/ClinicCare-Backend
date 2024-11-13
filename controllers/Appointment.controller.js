@@ -59,16 +59,13 @@ export const getAvailableTimeSlotApi = async (req, res) => {
       counts[slot] = count;
       return counts;
     }, {});
-console.log("--------------")
+    console.log(date);
     const availableTimeSlots = timeSlots.filter((slot) => {
-      console.log(slot)
       const currentSlotTime = moment.tz(`${date} ${slot}`, "YYYY-MM-DD hh:mm A", "Asia/Kolkata").toDate();
 
-      console.log("currentSlotTime",currentSlotTime)
+      console.log("currentSlotTime", currentSlotTime);
       const isToday = new Date().toISOString().slice(0, 10) === date;
-      console.log("isToday",isToday)
 
-      console.log(new Date())
       if (isToday && currentSlotTime < new Date()) {
         return false;
       }
