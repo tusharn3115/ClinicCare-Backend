@@ -4,8 +4,6 @@ import Appointment from "../models/Appointment.model.js";
 import Patient from "../models/Patient.model.js";
 import User from "../models/User.model.js";
 
-
-
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { uploadOnCloudinary } from "../utils/Cloudinary.js";
 import { v2 as cloudinary } from "cloudinary";
@@ -1439,26 +1437,24 @@ export const getTodayAppointmentByAppointmentNumber = asyncHandler(async (req, r
     const doctorId = req.user._id;
     const { appointmentNumber } = req.params;
 
-    // Check if the appointment number is provided and it's a valid number
-    if (!appointmentNumber || isNaN(appointmentNumber)) {
+    if (!appointmentNumber || appointmentNumber.trim() === "") {
       return res.status(400).json({
         success: false,
-        message: "Invalid or missing appointment number.",
+        message: "Missing appointment number.",
       });
     }
 
-    // Get today's date in ISO string format to match the appointment date
-    const todayDate = new Date().toISOString().split("T")[0]; // Extract the date part in 'YYYY-MM-DD' format
+    const normalizedAppointmentNumber = appointmentNumber.toString().trim();
 
-    // Create the filter to search for the specific appointment
+    const todayDate = moment.tz("Asia/Kolkata").format("YYYY-MM-DD");
+
     const filter = {
       doctorId,
-      appointmentNumber, // Appointment number exact match
-      appointmentDate: todayDate, // Filter for today's date
+      appointmentNumber: normalizedAppointmentNumber,
+      appointmentDate: todayDate,
     };
 
-    // Fetch the appointment by appointment number and today's date
-    const appointment = await Appointment.findOne(filter)
+    const appointments = await Appointment.find(filter)
       .select("appointmentNumber appointmentDate appointmentTime service clinicId userId status")
       .populate({
         path: "userId",
@@ -1472,36 +1468,38 @@ export const getTodayAppointmentByAppointmentNumber = asyncHandler(async (req, r
       })
       .exec();
 
-    // Check if the appointment was found
-    if (!appointment) {
+    if (!appointments || appointments.length === 0) {
       return res.status(200).json({
         success: true,
-        message: "No appointment found for today's date with the given appointment number.",
+        message: "No appointments found for today's date with the given appointment number.",
         data: [],
       });
     }
 
-    // Format the data for response
-    const formattedData = {
-      appointmentId: appointment._id.toString(),
-      appointmentNumber: appointment.appointmentNumber,
-      userName: appointment.userId?.name,
-      userDob: appointment.userId?.dob,
-      userProfileUrl: appointment.userId?.profileUrl,
-      userGender: appointment.userId?.gender,
-      treatmentName: appointment.service?.treatmentName,
-      specialty: appointment.service?.specialty,
-      clinicAddress: appointment.clinicId?.address,
-      appointmentDate: appointment.appointmentDate,
-      appointmentTime: appointment.appointmentTime,
-      status: appointment.status,
-    };
+    const formattedData = appointments.map((appointment) => {
+      const user = appointment.userId ? appointment.userId : {};
+      const clinic = appointment.clinicId ? appointment.clinicId : {};
 
-    // Return the appointment data
+      return {
+        appointmentId: appointment._id ? appointment._id.toString() : "N/A", // Ensure appointmentId is valid
+        appointmentNumber: appointment.appointmentNumber ? appointment.appointmentNumber : "N/A",
+        userName: user.name || "N/A",
+        userDob: user.dob || "N/A",
+        userProfileUrl: user.profileUrl || "N/A",
+        userGender: user.gender || "N/A",
+        treatmentName: appointment.service?.treatmentName || "N/A",
+        specialty: appointment.service?.specialty || "N/A",
+        clinicAddress: clinic.address || "N/A",
+        appointmentDate: appointment.appointmentDate || "N/A",
+        appointmentTime: appointment.appointmentTime || "N/A",
+        status: appointment.status || "N/A",
+      };
+    });
+
     return res.status(200).json({
       success: true,
-      message: "Appointment retrieved successfully.",
-      data: [formattedData], // Return the data as an array for consistency
+      message: "Appointments retrieved successfully.",
+      data: formattedData,
     });
   } catch (error) {
     console.error("Error fetching today's appointment by appointment number: ", error);
@@ -1513,10 +1511,9 @@ export const getTodayAppointmentByAppointmentNumber = asyncHandler(async (req, r
   }
 });
 
-
 export const getTodayAppointmentsByUserName = asyncHandler(async (req, res) => {
   try {
-    const doctorId = req.user._id; 
+    const doctorId = req.user._id;
     const { userName } = req.params;
 
     // Ensure userName is provided and is a string
@@ -1534,7 +1531,7 @@ export const getTodayAppointmentsByUserName = asyncHandler(async (req, res) => {
     const todayDate = moment.tz("Asia/Kolkata").format("YYYY-MM-DD"); // Get today's date in the correct format
 
     // Log the constructed date to ensure it's correct
-    console.log('Today\'s Date:', todayDate);
+    console.log("Today's Date:", todayDate);
 
     // Fetch appointments by doctorId and today's date, with added status check
     const appointments = await Appointment.find({
@@ -1551,7 +1548,7 @@ export const getTodayAppointmentsByUserName = asyncHandler(async (req, res) => {
       .exec();
 
     // Log the appointments fetched to check if doctorId is being correctly filtered
-    console.log('Appointments fetched:', appointments);
+    console.log("Appointments fetched:", appointments);
 
     const filteredAppointments = [];
     for (const appointment of appointments) {
@@ -1600,9 +1597,6 @@ export const getTodayAppointmentsByUserName = asyncHandler(async (req, res) => {
     });
   }
 });
-
-
-
 
 export const getTodayAppointmentsByTreatmentName = asyncHandler(async (req, res) => {
   try {
@@ -1676,7 +1670,6 @@ export const getTodayAppointmentsByTreatmentName = asyncHandler(async (req, res)
   }
 });
 
-
 export const searchTodayAppointmentsByTime = asyncHandler(async (req, res) => {
   try {
     let { time } = req.params;
@@ -1735,7 +1728,6 @@ export const searchTodayAppointmentsByTime = asyncHandler(async (req, res) => {
     });
   }
 });
-
 
 // Helper function to normalize time format (ensuring leading zero for single digits)
 function normalizeTimeFormat(time) {
