@@ -4,7 +4,7 @@ import Service from "../models/Services.model.js";
 import Appointment from "../models/Appointment.model.js";
 import AppointmentTemp from "../models/AppointmentTemp.model.js";
 import PlatformFee from "../models/PlatformFee.model.js";
-import moment from 'moment-timezone';
+import moment from "moment-timezone";
 
 // return available time slot
 export const getAvailableTimeSlotApi = async (req, res) => {
@@ -34,17 +34,18 @@ export const getAvailableTimeSlotApi = async (req, res) => {
     if (!clinicDay || clinicDay.status !== "open") {
       return res.status(400).json({ status: false, error: "Clinic is closed on the selected date" });
     }
-    const startTime = moment.tz(`${date} ${clinicDay.openingTime}`, "YYYY-MM-DD HH:mm", "Asia/Kolkata").utc().toDate();
     const endTime = moment.tz(`${date} ${clinicDay.closingTime}`, "YYYY-MM-DD HH:mm", "Asia/Kolkata").utc().toDate();
-    
- 
-    let timeSlots = [];
-    let currentTime = new Date(startTime);
 
-    while (currentTime < endTime) {
-      const timeSlot = currentTime.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
+    const startTime = moment.tz(`${date} ${clinicDay.openingTime}`, "YYYY-MM-DD HH:mm", "Asia/Kolkata"); // 24-hour format
+
+    let timeSlots = [];
+    let currentTime = startTime.clone();
+
+    while (currentTime.hour() < 18) {
+      const timeSlot = currentTime.format("hh:mm A");
       timeSlots.push(timeSlot);
-      currentTime.setMinutes(currentTime.getMinutes() + parseInt(duration));
+
+      currentTime.add(duration, "minutes");
     }
 
     const bookedAppointments = await Appointment.find({
@@ -62,21 +63,19 @@ export const getAvailableTimeSlotApi = async (req, res) => {
     }, {});
 
     const availableTimeSlots = timeSlots.filter((slot) => {
-   
-    
       // Parse the slot time correctly in Asia/Kolkata timezone
       const currentSlotTime = moment.tz(`${date} ${slot}`, "YYYY-MM-DD hh:mm A", "Asia/Kolkata");
-    
-      console.log("Current Slot Time in Asia/Kolkata:",slot, currentSlotTime.format());
-    
+
+      // console.log("Current Slot Time in Asia/Kolkata:",slot, currentSlotTime.format());
+
       // Check if today in Asia/Kolkata timezone
       const isToday = moment().tz("Asia/Kolkata").format("YYYY-MM-DD") === date;
-  console.log(isToday,currentSlotTime.isBefore(moment().tz("Asia/Kolkata")))
+      // console.log(isToday,currentSlotTime.isBefore(moment().tz("Asia/Kolkata")))
       // Skip past slots if the date is today and the slot time has already passed
       if (isToday && currentSlotTime.isBefore(moment().tz("Asia/Kolkata"))) {
         return false;
       }
-    
+
       // Check if the slot is available based on the appointment count
       const isAvailable = (appointmentCounts[slot] || 0) < limit;
       return isAvailable;
@@ -86,7 +85,7 @@ export const getAvailableTimeSlotApi = async (req, res) => {
       status: true,
       message: "Available time slots retrieved successfully",
       availableTimeSlots,
-     
+
       duration,
     });
   } catch (error) {
