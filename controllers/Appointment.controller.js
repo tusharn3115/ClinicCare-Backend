@@ -59,7 +59,7 @@ export const getAvailableTimeSlotApi = async (req, res) => {
       counts[slot] = count;
       return counts;
     }, {});
-
+console.log("--------------")
     const availableTimeSlots = timeSlots.filter((slot) => {
       console.log(slot)
       const currentSlotTime = moment.tz(`${date} ${slot}`, "YYYY-MM-DD hh:mm A", "Asia/Kolkata").toDate();
