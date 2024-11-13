@@ -14,6 +14,7 @@ cloudinary.config({
   api_secret: process.env.CLOUDINARY_API_SECRET,
 });
 import Service from "../models/Services.model.js";
+import moment from "moment-timezone";
 
 const getPublicIdFromUrl = (url) => {
   const urlParts = url.split("/");
@@ -1181,24 +1182,18 @@ export const deleteMyDoctorServiceApi = async (req, res) => {
   }
 };
 
-
-
-
-
-
-
 // Helper function to convert time string (HH:MM AM/PM) to minutes
 const convertToMinutes = (time) => {
-  const [timeStr, period] = time.split(' ');
-  const [hours, minutes] = timeStr.split(':').map(Number);
+  const [timeStr, period] = time.split(" ");
+  const [hours, minutes] = timeStr.split(":").map(Number);
   let totalMinutes = hours * 60 + minutes;
 
   // If the time is PM and it's not 12 PM, add 12 hours (720 minutes)
-  if (period === 'pm' && hours !== 12) {
+  if (period === "pm" && hours !== 12) {
     totalMinutes += 720;
   }
   // If it's AM and it's 12 AM, we need to set the hour to 0
-  if (period === 'am' && hours === 12) {
+  if (period === "am" && hours === 12) {
     totalMinutes -= 720;
   }
 
@@ -1209,8 +1204,8 @@ const convertToMinutes = (time) => {
 export const getDetailedAppointmentsApi = asyncHandler(async (req, res) => {
   try {
     const doctorId = req.user._id;
-    const today = new Date().toISOString().split("T")[0]; // Get today's date in YYYY-MM-DD format
-    const type = req.query.type?.trim(); // Get and trim type from query
+    const today = moment.tz("Asia/Kolkata").format("YYYY-MM-DD");
+    const type = req.query.type?.trim();
 
     // Pagination parameters
     const page = parseInt(req.query.page) || 1;
@@ -1231,8 +1226,7 @@ export const getDetailedAppointmentsApi = asyncHandler(async (req, res) => {
       filter.status = type; // Directly use the type (e.g., 'completed', 'rejected', etc.)
     }
 
-    // Get the current time in IST (Asia/Kolkata timezone)
-    const currentTimeInIST = new Date().toLocaleTimeString("en-IN", { hour12: true, timeZone: "Asia/Kolkata" });
+    const currentTimeInIST = moment.tz("Asia/Kolkata").format("h:mm:ss a");
     const currentTimeInMinutes = convertToMinutes(currentTimeInIST);
 
     // Query appointments based on the filter with pagination
@@ -1248,14 +1242,20 @@ export const getDetailedAppointmentsApi = asyncHandler(async (req, res) => {
         model: Clinic,
         select: "address",
       })
-      .skip(skip) // Skip records based on current page
-      .limit(limit) // Limit the number of records per page
+      .skip(skip)
+      .limit(limit)
       .exec();
 
-    // Filter for delayed appointments (only if type === "delayed")
+    // Sort appointments by appointmentTime in ascending order
+    appointments.sort((a, b) => {
+      const timeA = convertToMinutes(a.appointmentTime);
+      const timeB = convertToMinutes(b.appointmentTime);
+      return timeA - timeB;
+    });
+
     const delayedAppointments = appointments.filter((appointment) => {
       const appointmentTimeInMinutes = convertToMinutes(appointment.appointmentTime);
-      return appointmentTimeInMinutes < currentTimeInMinutes && appointment.status === "pending";
+      return appointmentTimeInMinutes <= currentTimeInMinutes && appointment.status === "pending";
     });
 
     if (type === "delayed") {
@@ -1286,14 +1286,21 @@ export const getDetailedAppointmentsApi = asyncHandler(async (req, res) => {
 
     if (type === "pending") {
       // Filter pending appointments to exclude delayed ones
-      data = appointments.filter(appointment => {
+      data = appointments.filter((appointment) => {
         const appointmentTimeInMinutes = convertToMinutes(appointment.appointmentTime);
         return appointment.status === "pending" && appointmentTimeInMinutes >= currentTimeInMinutes;
       });
     } else {
       // For all other types (completed, rejected, etc.), return all the appointments matching the type
-      data = appointments.filter(appointment => appointment.status === type || type === "all");
+      data = appointments.filter((appointment) => appointment.status === type || type === "all");
     }
+
+    // Sort the filtered appointments by appointmentTime in ascending order
+    data.sort((a, b) => {
+      const timeA = convertToMinutes(a.appointmentTime);
+      const timeB = convertToMinutes(b.appointmentTime);
+      return timeA - timeB;
+    });
 
     // Format the data for response
     const formattedData = data.map((appointment) => ({
@@ -1336,8 +1343,6 @@ export const getDetailedAppointmentsApi = asyncHandler(async (req, res) => {
     });
   }
 });
-
-
 
 export const getAppointmentStatsApi = asyncHandler(async (req, res) => {
   try {
@@ -1426,8 +1431,6 @@ export const getAppointmentStatsApi = asyncHandler(async (req, res) => {
     });
   }
 });
-
-
 
 export const getTodayAppointmentByAppointmentNumber = asyncHandler(async (req, res) => {
   try {
@@ -1540,7 +1543,6 @@ export const getTodayAppointmentsByUserName = asyncHandler(async (req, res) => {
       })
       .exec();
 
-
     const filteredAppointments = [];
     for (const appointment of appointments) {
       // Fetch the user details for each appointment
@@ -1589,9 +1591,6 @@ export const getTodayAppointmentsByUserName = asyncHandler(async (req, res) => {
   }
 });
 
-
-
-
 export const getTodayAppointmentsByTreatmentName = asyncHandler(async (req, res) => {
   try {
     const doctorId = req.user._id;
@@ -1612,7 +1611,7 @@ export const getTodayAppointmentsByTreatmentName = asyncHandler(async (req, res)
     const filter = {
       doctorId,
       appointmentDate: todayDate, // Filter for today's date
-      "service.treatmentName": { $regex: treatmentName, $options: 'i' }, // Case-insensitive match on treatment name
+      "service.treatmentName": { $regex: treatmentName, $options: "i" }, // Case-insensitive match on treatment name
     };
 
     // Fetch the appointments by treatment name and today's date
@@ -1671,18 +1670,15 @@ export const getTodayAppointmentsByTreatmentName = asyncHandler(async (req, res)
   }
 });
 
-
-
-
 export const searchTodayAppointmentsByTime = asyncHandler(async (req, res) => {
   try {
     let { time } = req.params;
-    time = decodeURIComponent(time); 
+    time = decodeURIComponent(time);
 
     const normalizedTime = normalizeTimeFormat(time);
 
     const filter = {
-      appointmentTime: normalizedTime, 
+      appointmentTime: normalizedTime,
     };
 
     // Fetch the appointments from the database
@@ -1691,12 +1687,12 @@ export const searchTodayAppointmentsByTime = asyncHandler(async (req, res) => {
       .populate({
         path: "userId",
         model: "User",
-        select: "name dob profileUrl gender", 
+        select: "name dob profileUrl gender",
       })
       .populate({
         path: "clinicId",
         model: "Clinic",
-        select: "address", 
+        select: "address",
       })
       .exec();
 
@@ -1735,19 +1731,10 @@ export const searchTodayAppointmentsByTime = asyncHandler(async (req, res) => {
 function normalizeTimeFormat(time) {
   const match = time.match(/^(\d{1,2}):(\d{2})\s(AM|PM)$/i);
   if (match) {
-    const hour = match[1].padStart(2, '0'); // Add leading zero for hours like 4 -> 04
+    const hour = match[1].padStart(2, "0"); // Add leading zero for hours like 4 -> 04
     const minute = match[2];
     const period = match[3].toLowerCase(); // Make 'AM' or 'PM' lowercase
     return `${hour}:${minute} ${period}`; // Format as '04:00 pm'
   }
   return time; // If format doesn't match, return the original value (you can add more validation if needed)
 }
-
-
-
-
-
-
-
-
-

@@ -253,3 +253,6 @@ export const bookAppointmentTempApi = async (req, res) => {
     return res.status(500).json({ status: false, message: "An error occurred while booking the appointment" });
   }
 };
+
+
+
