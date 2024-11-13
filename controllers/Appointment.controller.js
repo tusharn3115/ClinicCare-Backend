@@ -59,17 +59,22 @@ export const getAvailableTimeSlotApi = async (req, res) => {
       counts[slot] = count;
       return counts;
     }, {});
-    console.log(date);
     const availableTimeSlots = timeSlots.filter((slot) => {
-      const currentSlotTime = moment.tz(`${date} ${slot}`, "YYYY-MM-DD hh:mm A", "Asia/Kolkata").toDate();
-
-      console.log("currentSlotTime", currentSlotTime);
-      const isToday = new Date().toISOString().slice(0, 10) === date;
-
-      if (isToday && currentSlotTime < new Date()) {
+      // Parse the slot time in Asia/Kolkata timezone (this handles the +05:30 offset correctly)
+      const currentSlotTime = moment.tz(`${date} ${slot}`, "YYYY-MM-DD hh:mm A", "Asia/Kolkata");
+    
+      // Log the parsed slot time to verify it's correct
+      console.log("currentSlotTime", currentSlotTime.format());
+    
+      // Check if today in the Asia/Kolkata timezone
+      const isToday = moment().tz("Asia/Kolkata").format("YYYY-MM-DD") === date;
+    
+      // Skip past slots if the date is today and the slot time has already passed
+      if (isToday && currentSlotTime.isBefore(moment().tz("Asia/Kolkata"))) {
         return false;
       }
-
+    
+      // Check if the slot is available based on the appointment count
       const isAvailable = (appointmentCounts[slot] || 0) < limit;
       return isAvailable;
     });
