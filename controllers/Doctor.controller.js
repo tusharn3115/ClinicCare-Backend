@@ -4,6 +4,8 @@ import Appointment from "../models/Appointment.model.js";
 import Patient from "../models/Patient.model.js";
 import User from "../models/User.model.js";
 
+
+
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { uploadOnCloudinary } from "../utils/Cloudinary.js";
 import { v2 as cloudinary } from "cloudinary";
@@ -1511,9 +1513,10 @@ export const getTodayAppointmentByAppointmentNumber = asyncHandler(async (req, r
   }
 });
 
+
 export const getTodayAppointmentsByUserName = asyncHandler(async (req, res) => {
   try {
-    const doctorId = req.user._id;
+    const doctorId = req.user._id; 
     const { userName } = req.params;
 
     // Ensure userName is provided and is a string
@@ -1527,13 +1530,17 @@ export const getTodayAppointmentsByUserName = asyncHandler(async (req, res) => {
     // Trim userName to avoid leading/trailing spaces and convert to lowercase for comparison
     const trimmedUserName = userName.trim().toLowerCase();
 
-    // Get today's date in ISO string format to match the appointment date
-    const todayDate = new Date().toISOString().split("T")[0]; // Extract the date part in 'YYYY-MM-DD' format
+    // Get today's date in the 'YYYY-MM-DD' format, adjusted to Asia/Kolkata timezone
+    const todayDate = moment.tz("Asia/Kolkata").format("YYYY-MM-DD"); // Get today's date in the correct format
 
-    // Fetch appointments by doctorId and today's date
+    // Log the constructed date to ensure it's correct
+    console.log('Today\'s Date:', todayDate);
+
+    // Fetch appointments by doctorId and today's date, with added status check
     const appointments = await Appointment.find({
-      doctorId,
-      appointmentDate: todayDate,
+      doctorId, // Ensure only appointments for the logged-in doctor are retrieved
+      appointmentDate: todayDate, // Filter for today's appointments
+      status: "pending", // Only pending appointments
     })
       .select("appointmentNumber appointmentDate appointmentTime service clinicId userId status")
       .populate({
@@ -1542,6 +1549,9 @@ export const getTodayAppointmentsByUserName = asyncHandler(async (req, res) => {
         select: "address",
       })
       .exec();
+
+    // Log the appointments fetched to check if doctorId is being correctly filtered
+    console.log('Appointments fetched:', appointments);
 
     const filteredAppointments = [];
     for (const appointment of appointments) {
@@ -1590,6 +1600,9 @@ export const getTodayAppointmentsByUserName = asyncHandler(async (req, res) => {
     });
   }
 });
+
+
+
 
 export const getTodayAppointmentsByTreatmentName = asyncHandler(async (req, res) => {
   try {
@@ -1673,15 +1686,22 @@ export const getTodayAppointmentsByTreatmentName = asyncHandler(async (req, res)
 export const searchTodayAppointmentsByTime = asyncHandler(async (req, res) => {
   try {
     let { time } = req.params;
-    time = decodeURIComponent(time);
+    time = decodeURIComponent(time);  // Decode the URL-encoded time string
 
+    // Normalize the time format (e.g., '05.00 pm' -> '05:00 pm')
     const normalizedTime = normalizeTimeFormat(time);
 
+    // Get today's date in the correct 'YYYY-MM-DD' format for Asia/Kolkata timezone
+    const todayDate = moment.tz("Asia/Kolkata").format("YYYY-MM-DD");
+
+    // Set up the filter to fetch today's appointments for the logged-in doctor
     const filter = {
-      appointmentTime: normalizedTime,
+      doctorId: req.user._id,  // Ensure we are fetching appointments only for the logged-in doctor
+      appointmentDate: todayDate,  // Filter by today's date
+      appointmentTime: normalizedTime,  // Filter by the appointment time
     };
 
-    // Fetch the appointments from the database
+    // Fetch appointments from the database based on the filter
     const appointments = await Appointment.find(filter)
       .select("appointmentNumber appointmentDate appointmentTime service clinicId userId status")
       .populate({
@@ -1696,6 +1716,7 @@ export const searchTodayAppointmentsByTime = asyncHandler(async (req, res) => {
       })
       .exec();
 
+    // Format the fetched appointments for the response
     const formattedData = appointments.map((appointment) => ({
       appointmentId: appointment._id.toString(),
       appointmentNumber: appointment.appointmentNumber,
