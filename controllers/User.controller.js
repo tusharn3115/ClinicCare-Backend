@@ -388,3 +388,64 @@ export const uploadUserProfileImageApi = asyncHandler(async (req, res) => {
     });
   }
 });
+// change password
+
+export const changeUserActivePasswordApi = asyncHandler(async (req, res) => {
+  try {
+    const { oldPassword, newPassword } = req.body;
+
+    // Validate input
+    if (!oldPassword || !newPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "Old password and new password are required.",
+      });
+    }
+
+    // Get the logged-in user's details
+    const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found.",
+      });
+    }
+
+    const isMatch = await user.comparePassword(oldPassword);
+    if (!isMatch) {
+      return res.status(400).json({
+        success: false,
+        message: "Old password is incorrect.",
+      });
+    }
+
+    if (newPassword.length < 5) {
+      return res.status(400).json({
+        success: false,
+        message: "New password must be at least 5 characters long.",
+      });
+    }
+    // Check if the new password is the same as the old password
+    if (oldPassword === newPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "New password must be different from the old password.",
+      });
+    }
+
+    user.password = newPassword;
+    await user.save();
+    return res.status(200).json({
+      success: true,
+      message: "Password updated successfully.",
+    });
+  } catch (error) {
+    console.error("Error uploading changing password : ", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Error in uploading changing password : ",
+      error: error.message,
+    });
+  }
+});

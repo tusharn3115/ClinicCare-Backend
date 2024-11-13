@@ -1,8 +1,18 @@
 import { Router } from "express";
 import { validationResult } from "express-validator";
-import { userRegisterValidation, userUpdateValidation } from "../validators/User.validator.js";
+import { changePasswordValidation, userRegisterValidation, userUpdateValidation } from "../validators/User.validator.js";
 import { upload } from "../middlewares/multer.middleware.js";
-import { getActiveUserDetailApi, getPlatformFeeApi, getServiceByIdApi, getServicesByDoctorIdApi, updateMeUserByIdApi, uploadUserProfileImageApi, userRegisterApi, verifyUserEmailApi } from "../controllers/User.controller.js";
+import {
+  changeUserActivePasswordApi,
+  getActiveUserDetailApi,
+  getPlatformFeeApi,
+  getServiceByIdApi,
+  getServicesByDoctorIdApi,
+  updateMeUserByIdApi,
+  uploadUserProfileImageApi,
+  userRegisterApi,
+  verifyUserEmailApi,
+} from "../controllers/User.controller.js";
 import { UserVerifyMiddleware } from "../middlewares/UserVerify.middleware.js";
 
 const router = Router();
@@ -66,5 +76,18 @@ router.route("/update-my-profile").patch(
   UserVerifyMiddleware,
   uploadUserProfileImageApi
 );
+// change password using old password
+router.route("/update-my-password").patch(
+  changePasswordValidation,
+  (req, res, next) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ success: false, message: errors.array() });
+    }
 
+    next();
+  },
+  UserVerifyMiddleware,
+  changeUserActivePasswordApi
+);
 export default router;

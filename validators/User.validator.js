@@ -72,3 +72,21 @@ export const userUpdateValidation = [
     .isIn(["male", "female", "other"])
     .withMessage("Gender must be either male, female, or other."),
 ];
+
+
+
+export const changePasswordValidation = [
+  // Validate old password
+  body("oldPassword")
+    .exists().withMessage("Old password is required.")
+    .isLength({ min: 5 }).withMessage("Old password must be at least 5 characters long."),
+
+  // Validate new password
+  body("newPassword")
+    .exists().withMessage("New password is required.")
+    .isLength({ min: 5 }).withMessage("New password must be at least 5 characters long.")
+    .matches(/[A-Z]/).withMessage("New password must contain at least one uppercase letter.")
+    .matches(/[a-z]/).withMessage("New password must contain at least one lowercase letter.")
+    .matches(/[0-9]/).withMessage("New password must contain at least one number.")
+    .matches(/[\W_]/).withMessage("New password must contain at least one special character."),
+];
