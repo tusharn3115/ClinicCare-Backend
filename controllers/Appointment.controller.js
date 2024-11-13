@@ -4,7 +4,7 @@ import Service from "../models/Services.model.js";
 import Appointment from "../models/Appointment.model.js";
 import AppointmentTemp from "../models/AppointmentTemp.model.js";
 import PlatformFee from "../models/PlatformFee.model.js";
-import moment from 'moment-timezone';
+import moment from "moment-timezone";
 
 // return available time slot
 export const getAvailableTimeSlotApi = async (req, res) => {
@@ -36,17 +36,13 @@ export const getAvailableTimeSlotApi = async (req, res) => {
     }
     const startTime = moment.tz(`${date} ${clinicDay.openingTime}`, "YYYY-MM-DD HH:mm", "Asia/Kolkata").utc().toDate();
     const endTime = moment.tz(`${date} ${clinicDay.closingTime}`, "YYYY-MM-DD HH:mm", "Asia/Kolkata").utc().toDate();
-    
-    console.log("Start Time:", startTime); 
-    console.log("End Time:", endTime); 
- 
+
     let timeSlots = [];
     let currentTime = new Date(startTime);
 
     while (currentTime < endTime) {
       const timeSlot = currentTime.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
       timeSlots.push(timeSlot);
-   console.log(currentTime,endTime)
       currentTime.setMinutes(currentTime.getMinutes() + parseInt(duration));
     }
 
@@ -65,7 +61,8 @@ export const getAvailableTimeSlotApi = async (req, res) => {
     }, {});
 
     const availableTimeSlots = timeSlots.filter((slot) => {
-      const currentSlotTime = new Date(`${date} ${slot} +05:30`);
+      const currentSlotTime = moment.tz(`${date} ${slot}`, "YYYY-MM-DD hh:mm A", "Asia/Kolkata").toDate();
+
       const isToday = new Date().toISOString().slice(0, 10) === date;
 
       if (isToday && currentSlotTime < new Date()) {
@@ -80,7 +77,7 @@ export const getAvailableTimeSlotApi = async (req, res) => {
       status: true,
       message: "Available time slots retrieved successfully",
       availableTimeSlots,
-     
+
       duration,
     });
   } catch (error) {
