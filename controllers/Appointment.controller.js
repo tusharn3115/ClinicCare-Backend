@@ -30,20 +30,23 @@ export const getAvailableTimeSlotApi = async (req, res) => {
     const dateObj = moment.tz(`${date}T00:00:00`, "Asia/Kolkata");
     const dayOfWeek = dateObj.format("dddd").toLowerCase();
     const clinicDay = clinic.day.find((day) => day.name.toLowerCase() === dayOfWeek);
-console.log(dayOfWeek)
+
     if (!clinicDay || clinicDay.status !== "open") {
       return res.status(400).json({ status: false, error: "Clinic is closed on the selected date" });
     }
-
-    const startTime = new Date(`${date} ${clinicDay.openingTime} +05:30`);
-    const endTime = new Date(`${date} ${clinicDay.closingTime} +05:30`);
-
+    const startTime = moment.tz(`${date} ${clinicDay.openingTime}`, "YYYY-MM-DD HH:mm", "Asia/Kolkata").utc().toDate();
+    const endTime = moment.tz(`${date} ${clinicDay.closingTime}`, "YYYY-MM-DD HH:mm", "Asia/Kolkata").utc().toDate();
+    
+    console.log("Start Time:", startTime); 
+    console.log("End Time:", endTime); 
+ 
     let timeSlots = [];
     let currentTime = new Date(startTime);
 
     while (currentTime < endTime) {
       const timeSlot = currentTime.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
       timeSlots.push(timeSlot);
+   console.log(currentTime,endTime)
       currentTime.setMinutes(currentTime.getMinutes() + parseInt(duration));
     }
 
