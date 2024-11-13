@@ -4,7 +4,7 @@ import Service from "../models/Services.model.js";
 import Appointment from "../models/Appointment.model.js";
 import AppointmentTemp from "../models/AppointmentTemp.model.js";
 import PlatformFee from "../models/PlatformFee.model.js";
-import moment from "moment-timezone";
+import moment from 'moment-timezone';
 
 // return available time slot
 export const getAvailableTimeSlotApi = async (req, res) => {
@@ -36,7 +36,8 @@ export const getAvailableTimeSlotApi = async (req, res) => {
     }
     const startTime = moment.tz(`${date} ${clinicDay.openingTime}`, "YYYY-MM-DD HH:mm", "Asia/Kolkata").utc().toDate();
     const endTime = moment.tz(`${date} ${clinicDay.closingTime}`, "YYYY-MM-DD HH:mm", "Asia/Kolkata").utc().toDate();
-
+    
+ 
     let timeSlots = [];
     let currentTime = new Date(startTime);
 
@@ -59,16 +60,18 @@ export const getAvailableTimeSlotApi = async (req, res) => {
       counts[slot] = count;
       return counts;
     }, {});
+
     const availableTimeSlots = timeSlots.filter((slot) => {
-      // Parse the slot time in Asia/Kolkata timezone (this handles the +05:30 offset correctly)
+   
+    
+      // Parse the slot time correctly in Asia/Kolkata timezone
       const currentSlotTime = moment.tz(`${date} ${slot}`, "YYYY-MM-DD hh:mm A", "Asia/Kolkata");
     
-      // Log the parsed slot time to verify it's correct
-      console.log("currentSlotTime", currentSlotTime.format());
+      console.log("Current Slot Time in Asia/Kolkata:",slot, currentSlotTime.format());
     
-      // Check if today in the Asia/Kolkata timezone
+      // Check if today in Asia/Kolkata timezone
       const isToday = moment().tz("Asia/Kolkata").format("YYYY-MM-DD") === date;
-    
+  console.log(isToday,currentSlotTime.isBefore(moment().tz("Asia/Kolkata")))
       // Skip past slots if the date is today and the slot time has already passed
       if (isToday && currentSlotTime.isBefore(moment().tz("Asia/Kolkata"))) {
         return false;
@@ -83,7 +86,7 @@ export const getAvailableTimeSlotApi = async (req, res) => {
       status: true,
       message: "Available time slots retrieved successfully",
       availableTimeSlots,
-
+     
       duration,
     });
   } catch (error) {
