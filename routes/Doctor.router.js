@@ -21,6 +21,7 @@ import {
   getTodayAppointmentsByTreatmentName,
   getTodayAppointmentsByUserName,
   processAppointmentByAppointmentId,
+  processRejectAppointmentByAppointmentId,
   searchTodayAppointmentsByTime,
   serviceMySearchApi,
   updateDoctorServiceApi,
@@ -180,5 +181,10 @@ router.route("/appointment/process-appointment-by-id/:appointmentId").post(
   },
   DoctorVerifyMiddleware,
   processAppointmentByAppointmentId
+);
+// reject
+router.route("/appointment/process-reject-appointment-by-id/:appointmentId").patch(
+  DoctorVerifyMiddleware,
+  processRejectAppointmentByAppointmentId
 );
 export default router;
