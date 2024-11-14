@@ -10,6 +10,7 @@ import {
   deleteClinicPhotoApi,
   deleteMyDoctorServiceApi,
   fetchDoctorAppointmentById,
+  getAllDetailedAppointmentsApi,
   getAppointmentStatsApi,
   getDetailedAppointmentsApi,
   getMyClinicByIdApi,
@@ -186,5 +187,13 @@ router.route("/appointment/process-appointment-by-id/:appointmentId").post(
 router.route("/appointment/process-reject-appointment-by-id/:appointmentId").patch(
   DoctorVerifyMiddleware,
   processRejectAppointmentByAppointmentId
+);
+
+
+// All Appointment
+
+router.route("/appointment/get-my-all-appointment").get(
+  DoctorVerifyMiddleware,
+  getAllDetailedAppointmentsApi
 );
 export default router;
