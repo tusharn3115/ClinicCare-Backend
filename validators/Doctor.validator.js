@@ -156,3 +156,64 @@ export const serviceValidator = [
 
   body("description").trim().notEmpty().withMessage("Description is required.").isString().withMessage("Description must be a string."),
 ];
+
+export const processAppointmentValidator = [
+  body("appointmentId").isMongoId().withMessage("Invalid appointment ID format.").notEmpty().withMessage("Appointment ID is required."),
+
+  body("followUpDate")
+    .optional()
+    .custom((value) => {
+
+      const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+      if (value && !datePattern.test(value)) {
+        throw new Error("Follow-up date must be in YYYY-MM-DD format (e.g. 2024-11-14)");
+      }
+      return true;
+    })
+    .withMessage("Follow-up date must be in a valid date format."),
+
+  body("notes").optional().isString().withMessage("Notes must be a string.").trim(),
+
+  body("diseaseName").isLength({ min: 1 }).withMessage("Disease name is required.").trim().escape(),
+
+  body("symptoms").isLength({ min: 1 }).withMessage("Symptoms are required.").trim().escape(),
+
+  body("treatmentOutcome").optional().isString().withMessage("Treatment outcome must be a string.").trim(),
+
+  body("medications")
+    .isArray({ min: 1 })
+    .withMessage("Medications must be an array and contain at least one medication.")
+    .notEmpty()
+    .withMessage("Medications list cannot be empty.")
+    .custom((value) => {
+      value.forEach((med, index) => {
+        if (!med.name || !med.dose) {
+          throw new Error(`Medication at index ${index} must have a name and dose.`);
+        }
+        if (med.route && typeof med.route !== "string") {
+          throw new Error(`Route, if provided, for medication at index ${index} must be a string.`);
+        }
+
+        const duration = parseFloat(med.duration);
+        if (isNaN(duration)) {
+          throw new Error(`Duration, if provided, for medication at index ${index} must be a number.`);
+        }
+      });
+      return true;
+    }),
+
+  body("testPrescribed")
+    .optional()
+    .isArray()
+    .withMessage("Test prescribed must be an array.")
+    .custom((value) => {
+      if (value && value.length > 0) {
+        value.forEach((test, index) => {
+          if (typeof test !== "string") {
+            throw new Error(`Test at index ${index} must be a string.`);
+          }
+        });
+      }
+      return true;
+    }),
+];

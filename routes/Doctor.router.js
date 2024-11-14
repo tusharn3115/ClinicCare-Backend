@@ -20,6 +20,7 @@ import {
   getTodayAppointmentByAppointmentNumber,
   getTodayAppointmentsByTreatmentName,
   getTodayAppointmentsByUserName,
+  processAppointmentByAppointmentId,
   searchTodayAppointmentsByTime,
   serviceMySearchApi,
   updateDoctorServiceApi,
@@ -28,7 +29,14 @@ import {
   uploadDoctorQualificationDetailsApi,
   uploadFilesDocumentApi,
 } from "../controllers/Doctor.controller.js";
-import { clinicPhase1Validator, clinicPhase2Validator, doctorPersonalUpdateValidator, doctorQualificationUpdateValidator, serviceValidator } from "../validators/Doctor.validator.js";
+import {
+  clinicPhase1Validator,
+  clinicPhase2Validator,
+  doctorPersonalUpdateValidator,
+  doctorQualificationUpdateValidator,
+  processAppointmentValidator,
+  serviceValidator,
+} from "../validators/Doctor.validator.js";
 import { upload } from "../middlewares/multer.middleware.js";
 import { uploadMultiple } from "../middlewares/multerMultiple.middleware.js";
 const router = Router();
@@ -159,4 +167,18 @@ router.route("/appointment/get-today-appointment-by-treatment-name/:treatmentNam
 router.route("/appointment/get-today-appointment-by-time/:time").get(DoctorVerifyMiddleware, searchTodayAppointmentsByTime);
 router.route("/appointment/get-doctor-appointment-by-id/:appointmentId").get(DoctorVerifyMiddleware, fetchDoctorAppointmentById);
 
+// process
+router.route("/appointment/process-appointment-by-id/:appointmentId").post(
+  processAppointmentValidator,
+  (req, res, next) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      // Get the first error message and send it directly
+      return res.status(400).json({ success: false, message: errors.array()[0].msg });
+    }
+    next();
+  },
+  DoctorVerifyMiddleware,
+  processAppointmentByAppointmentId
+);
 export default router;

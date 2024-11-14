@@ -4,9 +4,9 @@ const { Schema } = mongoose;
 
 const MedicationSchema = new Schema({
   name: { type: String, required: true },
-  dosage: { type: String, required: true },
-  route: { type: String },
-  duration: { type: Number },
+  dose: { type: String, required: true },
+  routine: { type: String, required: true },
+  duration: { type: Number, required: true },
 });
 
 const patientTreatmentSchema = new Schema(
@@ -54,6 +54,7 @@ const patientTreatmentSchema = new Schema(
     diseaseName: { type: String, required: true },
     symptoms: { type: String, required: true },
     treatmentOutcome: { type: String },
+    testPrescribed: [{ type: String, required: false }],
   },
   { timestamps: true }
 );

@@ -2,6 +2,7 @@ import Doctor from "../models/Doctor.model.js";
 import Clinic from "../models/Clinic.model.js";
 import Appointment from "../models/Appointment.model.js";
 import Transaction from "../models/Transaction.model.js";
+import PatientTreatment from "../models/PatientTreatment.model.js";
 import User from "../models/User.model.js";
 
 import { asyncHandler } from "../utils/asyncHandler.js";
@@ -15,6 +16,7 @@ cloudinary.config({
 });
 import Service from "../models/Services.model.js";
 import moment from "moment-timezone";
+import Patient from "../models/Patient.model.js";
 
 const getPublicIdFromUrl = (url) => {
   const urlParts = url.split("/");
@@ -1745,13 +1747,11 @@ export const fetchDoctorAppointmentById = async (req, res) => {
       return res.status(404).json({ status: false, error: "Appointment not found" });
     }
 
-  
-    const user = appointment.userId; 
-    const doctor = appointment.doctorId; 
+    const user = appointment.userId;
+    const doctor = appointment.doctorId;
     const service = appointment.serviceId;
-    const transaction = await Transaction.findOne({ appointmentId }); 
+    const transaction = await Transaction.findOne({ appointmentId });
 
-  
     const response = {
       appointmentNumber: appointment.appointmentNumber,
       patientName: user.name,
@@ -1779,5 +1779,70 @@ export const fetchDoctorAppointmentById = async (req, res) => {
   } catch (error) {
     console.error(error);
     return res.status(500).json({ status: false, error: "Internal Server Error" });
+  }
+};
+
+// process appointment
+export const processAppointmentByAppointmentId = async (req, res) => {
+  try {
+    const { appointmentId } = req.params;
+    const { followUpDate, notes, testPrescribed, diseaseName, symptoms, treatmentOutcome, medications } = req.body;
+    const activeDoctorId = req.user._id;
+    if (!appointmentId || !diseaseName || !symptoms || !medications || medications.length === 0) {
+      return res.status(400).json({ message: "Missing required fields" });
+    }
+
+    const existingTreatment = await PatientTreatment.findOne({ appointmentId });
+    if (existingTreatment) {
+      return res.status(400).json({ message: "Treatment already added for this appointment." });
+    }
+
+    const patientData = await Patient.findOne({ appointmentId: appointmentId });
+    if (!patientData) {
+      return res.status(404).json({ status: false, message: "No patient found with this appointment id" });
+    }
+
+    const appointmentData = await Appointment.findById(appointmentId);
+    if (!appointmentData) {
+      return res.status(404).json({ status: false, message: "No Patient found with this appointment id" });
+    }
+
+    const doctorId = appointmentData.doctorId;
+    if (!doctorId.equals(activeDoctorId)) {
+      return res.status(403).json({ message: "You do not have permission to add treatment for this appointment." });
+    }
+    const patientId = patientData._id;
+    const serviceId = appointmentData.serviceId;
+    const clinicId = appointmentData.clinicId;
+    const transactionId = patientData.transactionId;
+    const userId = patientData.userId;
+
+    const newTreatment = new PatientTreatment({
+      patientId,
+      userId,
+      appointmentId,
+      transactionId,
+      doctorId,
+      serviceId,
+      testPrescribed,
+      clinicId,
+      medications,
+      followUpDate,
+      notes,
+      diseaseName,
+      symptoms,
+      treatmentOutcome,
+    });
+
+    await newTreatment.save();
+    await Appointment.findByIdAndUpdate(appointmentId, { status: "completed" }, { new: true });
+
+    res.status(201).json({
+      message: "Patient treatment added successfully",
+      patientTreatment: newTreatment,
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Server error" });
   }
 };
