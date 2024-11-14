@@ -1745,13 +1745,13 @@ export const fetchDoctorAppointmentById = async (req, res) => {
       return res.status(404).json({ status: false, error: "Appointment not found" });
     }
 
-    // Extract relevant data from appointment and related collections
-    const user = appointment.userId; // Patient details
-    const doctor = appointment.doctorId; // Doctor details
-    const service = appointment.serviceId; // Service details
-    const transaction = await Transaction.findOne({ appointmentId }); // Transaction details (assuming transaction is related by appointmentId)
+  
+    const user = appointment.userId; 
+    const doctor = appointment.doctorId; 
+    const service = appointment.serviceId;
+    const transaction = await Transaction.findOne({ appointmentId }); 
 
-    // Structure the response data
+  
     const response = {
       appointmentNumber: appointment.appointmentNumber,
       patientName: user.name,
