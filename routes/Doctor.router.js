@@ -23,6 +23,7 @@ import {
   getTodayAppointmentsByUserName,
   processAppointmentByAppointmentId,
   processRejectAppointmentByAppointmentId,
+  searchDoctorAllAppointmentsApi,
   searchTodayAppointmentsByTime,
   serviceMySearchApi,
   updateDoctorServiceApi,
@@ -195,5 +196,9 @@ router.route("/appointment/process-reject-appointment-by-id/:appointmentId").pat
 router.route("/appointment/get-my-all-appointment").get(
   DoctorVerifyMiddleware,
   getAllDetailedAppointmentsApi
+);
+router.route("/appointment/search-get-my-all-appointment").get(
+  DoctorVerifyMiddleware,
+  searchDoctorAllAppointmentsApi
 );
 export default router;

@@ -1873,13 +1873,12 @@ export const processRejectAppointmentByAppointmentId = async (req, res) => {
     if (appointmentData.status == "rejected") {
       return res.status(400).json({ status: false, message: "This appointment is already rejected" });
     }
-  
+
     const doctorId = appointmentData.doctorId;
     if (!doctorId.equals(activeDoctorId)) {
       return res.status(403).json({ message: "You do not have permission to add treatment for this appointment." });
     }
 
-   
     const transactionData = await Transaction.findById(patientData.transactionId);
     if (!transactionData) {
       return res.status(404).json({ status: false, message: "No Transaction found with this appointment id" });
@@ -2058,6 +2057,126 @@ export const getAllDetailedAppointmentsApi = asyncHandler(async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Error fetching detailed appointments.",
+      error: error.message,
+    });
+  }
+});
+
+export const searchDoctorAllAppointmentsApi = asyncHandler(async (req, res) => {
+  try {
+    const doctorId = req.user._id;
+
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+    const skip = (page - 1) * limit;
+
+    let filter = {
+      doctorId,
+    };
+
+    // If appointmentId is provided, filter by appointmentNumber
+    if (req.query.appointmentId) {
+      filter.appointmentNumber = req.query.appointmentId; // Search by appointmentNumber instead of _id
+    }
+
+    // Check if patientName is provided to search the user by name first
+    if (req.query.patientName) {
+      const user = await User.findOne({
+        name: { $regex: req.query.patientName, $options: "i" }, // Case-insensitive regex search
+      }).select("_id");
+
+      // If user is found, add userId to filter
+      if (user) {
+        filter.userId = user._id;
+      } else {
+        // If no user found, return empty result
+        return res.status(200).json({
+          success: true,
+          message: "No appointments found for the given patient name.",
+          data: [],
+        });
+      }
+    }
+
+    // Additional filters based on appointmentDate and status
+    if (req.query.appointmentDate) {
+      filter.appointmentDate = req.query.appointmentDate;
+    }
+    if (req.query.status) {
+      filter.status = req.query.status;
+    }
+
+    // Query appointments based on the filter
+    const appointments = await Appointment.find(filter)
+      .select("appointmentNumber appointmentDate appointmentTime service userId status")
+      .populate({
+        path: "userId", // Populating the userId field to get patient details
+        model: User,
+        select: "name dob profileUrl",
+      })
+      .skip(skip)
+      .limit(limit)
+      .exec();
+
+    // Sort appointments by appointmentDate and appointmentTime (latest first)
+    appointments.sort((a, b) => {
+      const dateA = moment(a.appointmentDate + " " + a.appointmentTime, "YYYY-MM-DD h:mm:ss a");
+      const dateB = moment(b.appointmentDate + " " + b.appointmentTime, "YYYY-MM-DD h:mm:ss a");
+      return dateB - dateA; // Sort in descending order (latest first)
+    });
+
+    // Create a detailed appointment list
+    const detailedAppointments = await Promise.all(
+      appointments.map(async (appointment) => {
+        const patientTreatment = await PatientTreatment.findOne({ appointmentId: appointment._id });
+
+        return {
+          appointmentId: appointment._id.toString(),
+          appointmentNumber: appointment.appointmentNumber,
+          appointmentDate: appointment.appointmentDate,
+          appointmentTime: appointment.appointmentTime,
+          userName: appointment.userId?.name,
+          userDob: appointment.userId?.dob,
+          userProfileUrl: appointment.userId?.profileUrl,
+          treatmentName: appointment.service?.treatmentName || "-",
+          diseaseName: patientTreatment?.diseaseName || "-", // Default to "-" if diseaseName is not available
+          symptoms: patientTreatment?.symptoms || "-", // Default to "-" if symptoms is not available
+          followUpDate: patientTreatment?.followUpDate || "-", // Return followUpDate if available or default to "-"
+          status: appointment.status,
+          patientTreatmentId: patientTreatment?._id.toString() || "-", // Add PatientTreatment ID
+          medications:
+            patientTreatment?.medications?.map((med) => ({
+              name: med.name,
+              dose: med.dose,
+              routine: med.routine,
+              duration: med.duration,
+            })) || [],
+        };
+      })
+    );
+
+    // Pagination logic
+    const totalAppointments = await Appointment.countDocuments(filter); // Count based on the filter
+    const totalPages = Math.ceil(totalAppointments / limit); // Calculate total pages
+
+    return res.status(200).json({
+      success: true,
+      message: "Appointments retrieved successfully.",
+      data: detailedAppointments.length ? detailedAppointments : [],
+      pagination: {
+        currentPage: page,
+        totalPages: totalPages,
+        totalRecords: totalAppointments,
+        limit: limit,
+        hasPrevPage: page > 1,
+        hasNextPage: page < totalPages,
+      },
+    });
+  } catch (error) {
+    console.error("Error searching detailed appointments: ", error);
+    return res.status(500).json({
+      success: false,
+      message: "Error searching detailed appointments.",
       error: error.message,
     });
   }
