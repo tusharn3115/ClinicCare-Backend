@@ -9,6 +9,7 @@ import {
   deleteClinicApi,
   deleteClinicPhotoApi,
   deleteMyDoctorServiceApi,
+  fetchDoctorAppointmentById,
   getAppointmentStatsApi,
   getDetailedAppointmentsApi,
   getMyClinicByIdApi,
@@ -149,15 +150,13 @@ router.route("/service/update-service/:id").post(
 );
 router.route("/service/delete-service/:id").delete(DoctorVerifyMiddleware, deleteMyDoctorServiceApi);
 
-
-
 // appointment
 router.route("/appointment/get-today-appointment").get(DoctorVerifyMiddleware, getDetailedAppointmentsApi);
 router.route("/appointment/get-today-appointment-stats").get(DoctorVerifyMiddleware, getAppointmentStatsApi);
-
 router.route("/appointment/get-today-appointment-by-appointment-number/:appointmentNumber").get(DoctorVerifyMiddleware, getTodayAppointmentByAppointmentNumber);
 router.route("/appointment/get-today-appointment-by-patient-name/:userName").get(DoctorVerifyMiddleware, getTodayAppointmentsByUserName);
 router.route("/appointment/get-today-appointment-by-treatment-name/:treatmentName").get(DoctorVerifyMiddleware, getTodayAppointmentsByTreatmentName);
 router.route("/appointment/get-today-appointment-by-time/:time").get(DoctorVerifyMiddleware, searchTodayAppointmentsByTime);
+router.route("/appointment/get-doctor-appointment-by-id/:appointmentId").get(DoctorVerifyMiddleware, fetchDoctorAppointmentById);
 
 export default router;

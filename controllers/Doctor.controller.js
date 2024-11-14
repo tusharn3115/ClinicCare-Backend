@@ -1,7 +1,7 @@
 import Doctor from "../models/Doctor.model.js";
 import Clinic from "../models/Clinic.model.js";
 import Appointment from "../models/Appointment.model.js";
-import Patient from "../models/Patient.model.js";
+import Transaction from "../models/Transaction.model.js";
 import User from "../models/User.model.js";
 
 import { asyncHandler } from "../utils/asyncHandler.js";
@@ -1530,9 +1530,6 @@ export const getTodayAppointmentsByUserName = asyncHandler(async (req, res) => {
     // Get today's date in the 'YYYY-MM-DD' format, adjusted to Asia/Kolkata timezone
     const todayDate = moment.tz("Asia/Kolkata").format("YYYY-MM-DD"); // Get today's date in the correct format
 
-    // Log the constructed date to ensure it's correct
-    console.log("Today's Date:", todayDate);
-
     // Fetch appointments by doctorId and today's date, with added status check
     const appointments = await Appointment.find({
       doctorId, // Ensure only appointments for the logged-in doctor are retrieved
@@ -1547,15 +1544,10 @@ export const getTodayAppointmentsByUserName = asyncHandler(async (req, res) => {
       })
       .exec();
 
-    // Log the appointments fetched to check if doctorId is being correctly filtered
-    console.log("Appointments fetched:", appointments);
-
     const filteredAppointments = [];
     for (const appointment of appointments) {
-      // Fetch the user details for each appointment
       const user = await User.findById(appointment.userId).select("name dob profileUrl gender");
 
-      // Check if the user's name (lowercase) matches the trimmed search name
       if (user && user.name.toLowerCase().includes(trimmedUserName)) {
         filteredAppointments.push({
           appointmentId: appointment._id.toString(),
@@ -1740,3 +1732,52 @@ function normalizeTimeFormat(time) {
   }
   return time; // If format doesn't match, return the original value (you can add more validation if needed)
 }
+
+// fetch appointment by id
+export const fetchDoctorAppointmentById = async (req, res) => {
+  const { appointmentId } = req.params;
+
+  try {
+    // Fetch appointment from Appointment collection
+    const appointment = await Appointment.findById(appointmentId).populate("userId").populate("doctorId").populate("serviceId").exec();
+
+    if (!appointment) {
+      return res.status(404).json({ status: false, error: "Appointment not found" });
+    }
+
+    // Extract relevant data from appointment and related collections
+    const user = appointment.userId; // Patient details
+    const doctor = appointment.doctorId; // Doctor details
+    const service = appointment.serviceId; // Service details
+    const transaction = await Transaction.findOne({ appointmentId }); // Transaction details (assuming transaction is related by appointmentId)
+
+    // Structure the response data
+    const response = {
+      appointmentNumber: appointment.appointmentNumber,
+      patientName: user.name,
+      patientEmail: user.email,
+      patientMobile: user.mobile,
+      patientProfileUrl: user.profileUrl,
+      patientUserId: user._id,
+      patientGender: user.gender,
+      patientDob: user.dob,
+      patientBloodGroup: user.bloodGroup,
+      doctorName: doctor.name,
+      doctorSpecialization: doctor.specialization,
+      treatmentName: service.treatmentName,
+      treatmentSpecialty: service.specialty,
+      appointmentTime: appointment.appointmentTime,
+      appointmentDate: appointment.appointmentDate,
+      appointmentFees: service.fees,
+      transactionId: transaction ? transaction.txnId : null,
+      transactionAmount: transaction ? transaction.amount : null,
+      transactionPaymentFeeAmount: transaction ? transaction.platformFee : null,
+      transactionStatus: transaction ? transaction.methodRes.data.responseCode : null,
+    };
+
+    return res.status(200).json({ status: true, response });
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ status: false, error: "Internal Server Error" });
+  }
+};
