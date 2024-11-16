@@ -1990,7 +1990,7 @@ export const processRejectAppointmentByAppointmentId = async (req, res) => {
     //     error: refundResponse.data,
     //   });
     // }
-const treatment = await Patient.findOne({ appointmentId })
+    const treatment = await Patient.findOne({ appointmentId })
       .populate("userId", "name email dob bloodGroup mobile profileUrl gender")
       .populate("transactionId", "txnId amount platformFee totalAmount paymentMethod methodRes")
       .populate("appointmentId", "appointmentNumber status appointmentDuration appointmentTime appointmentDate service");
@@ -1998,7 +1998,6 @@ const treatment = await Patient.findOne({ appointmentId })
     const AppData = await Appointment.findById(appointmentId).populate("doctorId", "name specialization signatureUrl").populate("clinicId", "name address lat long fullAddress.postcode");
 
     let mailData = { treatment, AppData };
-
 
     const emailContent = appointmentRejectTemplate(mailData);
     await sendEmail(mailData.treatment.userId.email, "Appointment Rejected- Clinic Care", emailContent);
@@ -2265,5 +2264,89 @@ export const viewAppointmentApiByIdApi = asyncHandler(async (req, res) => {
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: "Internal server error" });
+  }
+});
+
+// Patient Api
+export const viewPatientDetailsByIdApi = asyncHandler(async (req, res) => {
+  try {
+    const { userId } = req.params;
+    const limit = parseInt(req.query.limit) || 5;
+
+    const patient = await Patient.findOne({ userId })
+      .populate("userId", "name email dob bloodGroup mobile profileUrl gender")
+      .populate("transactionId", "txnId amount platformFee totalAmount methodRes.data.responseCode")
+      .populate("appointmentId", "appointmentNumber status appointmentDuration appointmentTime appointmentDate service");
+
+    if (!patient) {
+      return res.status(404).json({ status: false, message: "Patient not found" });
+    }
+
+    const appointments = await Appointment.find({ userId: patient.userId._id }).limit(limit).populate("serviceId", "treatmentName specialty").populate("doctorId", "name specialization").exec();
+
+    const hasMore = appointments.length === limit;
+
+    // Sort appointments by appointmentDate, then by time (PM first, then AM)
+    const sortedAppointments = appointments
+      .map((appointment) => {
+        // Parse the AM/PM part and the hour for sorting
+        const [hour, minutePart] = appointment.appointmentTime.split(":");
+        const [minute, period] = minutePart.split(" ");
+        const hour24 = period === "pm" ? (parseInt(hour) % 12) + 12 : parseInt(hour) % 12;
+        const timeInMinutes = hour24 * 60 + parseInt(minute); // Convert to minutes for sorting
+
+        return {
+          ...appointment.toObject(),
+          appointmentTimeInMinutes: timeInMinutes,
+          period: period.toLowerCase(), // store 'am' or 'pm' as lowercase
+        };
+      })
+      .sort((a, b) => {
+        // First sort by appointmentDate
+        if (a.appointmentDate === b.appointmentDate) {
+          // If same date, sort by AM/PM first (PM before AM)
+          if (a.period === b.period) {
+            // If same period, sort by appointment time (in minutes)
+            return a.appointmentTimeInMinutes - b.appointmentTimeInMinutes;
+          }
+          return a.period === "pm" ? -1 : 1; // PM comes before AM
+        }
+        return new Date(b.appointmentDate) - new Date(a.appointmentDate); // Sort by appointment date
+      });
+
+    const medicalHistory = await Promise.all(
+      sortedAppointments.map(async (appointment) => {
+        let treatmentNameOrDisease = appointment.serviceId.treatmentName;
+
+        if (appointment.status === "completed" || appointment.status === "rejected") {
+          const patientTreatment = await PatientTreatment.findOne({ appointmentId: appointment._id });
+
+          if (patientTreatment) {
+            treatmentNameOrDisease = patientTreatment.diseaseName || appointment.serviceId.treatmentName;
+          }
+        }
+
+        return {
+          appointmentNumber: appointment.appointmentNumber,
+          treatmentNameOrDisease,
+          appointmentDate: appointment.appointmentDate,
+          appointmentTime: appointment.appointmentTime,
+        };
+      })
+    );
+
+    return res.status(200).json({
+      status: true,
+      patient: {
+        userId: patient.userId,
+        transactionId: patient.transactionId,
+        appointmentId: patient.appointmentId,
+        medicalHistory,
+        hasMore,
+      },
+    });
+  } catch (error) {
+    console.log(error);
+    return res.status(500).json({ status: false, message: "Patient server error" });
   }
 });
