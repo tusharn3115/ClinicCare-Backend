@@ -2243,9 +2243,8 @@ export const viewAppointmentApiByIdApi = asyncHandler(async (req, res) => {
     let owner = false;
     if (treatment.doctorId.equals(activeDoctorId)) {
       owner = true;
-    }else{
+    } else {
       return res.status(404).json({ status: false, message: "You don't have permission to access this document" });
-
     }
     res.json({
       status: true,
@@ -2276,6 +2275,7 @@ export const viewPatientDetailsByIdApi = asyncHandler(async (req, res) => {
     const { userId } = req.params;
     const limit = parseInt(req.query.limit) || 5;
 
+    // Fetch the patient data along with necessary populated fields
     const patient = await Patient.findOne({ userId })
       .populate("userId", "name email dob bloodGroup mobile profileUrl gender")
       .populate("transactionId", "txnId amount platformFee totalAmount methodRes.data.responseCode")
@@ -2285,6 +2285,7 @@ export const viewPatientDetailsByIdApi = asyncHandler(async (req, res) => {
       return res.status(404).json({ status: false, message: "Patient not found" });
     }
 
+    // Fetch the patient's appointments
     const appointments = await Appointment.find({ userId: patient.userId._id })
       .limit(limit + 1) // Fetch one extra record
       .populate("serviceId", "treatmentName specialty")
@@ -2325,6 +2326,7 @@ export const viewPatientDetailsByIdApi = asyncHandler(async (req, res) => {
         return new Date(b.appointmentDate) - new Date(a.appointmentDate); // Sort by appointment date
       });
 
+    // Fetch the medical history, including the patientTreatmentId and appointmentId
     const medicalHistory = await Promise.all(
       sortedAppointments.map(async (appointment) => {
         let treatmentNameOrDisease = appointment.serviceId.treatmentName;
@@ -2339,7 +2341,9 @@ export const viewPatientDetailsByIdApi = asyncHandler(async (req, res) => {
           }
         }
 
+        // Return the appointment details along with treatment data
         return {
+          appointmentId: appointment._id, // Add appointmentId here
           appointmentNumber: appointment.appointmentNumber,
           appointmentStatus: appointment.status,
           treatmentNameOrDisease,
@@ -2365,7 +2369,6 @@ export const viewPatientDetailsByIdApi = asyncHandler(async (req, res) => {
     return res.status(500).json({ status: false, message: "Patient server error" });
   }
 });
-
 
 export const viewAppointmentApiByLowIdApi = asyncHandler(async (req, res) => {
   const { patientTreatmentId } = req.params;
@@ -2418,6 +2421,70 @@ export const viewAppointmentApiByLowIdApi = asyncHandler(async (req, res) => {
         name: treatment.doctorId.name,
         degree: treatment.doctorId.degree,
         specialization: treatment.doctorId.specialization,
+      },
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Internal server error" });
+  }
+});
+
+// rejected Appointment
+export const rejectedAppointmentByIdApi = asyncHandler(async (req, res) => {
+  const { appointmentId } = req.params;
+
+  try {
+    // Find the appointment with the given appointmentId
+    const appointment = await Appointment.findById(appointmentId)
+      .populate("userId", "name profileUrl email gender mobile dob bloodGroup")
+      .populate("doctorId", "name specialization")
+      .populate("clinicId", "name address fullAddress.postcode")
+      .populate("service", "treatmentName specialty");
+    if (!appointment || appointment.status !== "rejected") {
+      return res.status(404).json({ status: false, message: "Appointment not found or not rejected" });
+    }
+    let patientTreatment = await Patient.findOne({ appointmentId }).populate(
+      "transactionId",
+      "txnId methodRes.data.responseCode platformFee totalAmount methodRes.data.amount methodRes.data.merchantId paymentMethod methodRes.data.paymentInstrument.type"
+    );
+
+    // Prepare response data with all the required details
+    res.json({
+      status: true,
+      user: {
+        name: appointment.userId.name,
+        profileUrl: appointment.userId.profileUrl,
+        email: appointment.userId.email,
+        gender: appointment.userId.gender,
+        mobile: appointment.userId.mobile,
+        dob: appointment.userId.dob,
+        bloodGroup: appointment.userId.bloodGroup,
+      },
+      doctor: {
+        name: appointment.doctorId.name,
+        specialization: appointment.doctorId.specialization,
+      },
+      appointment: {
+        number: appointment.appointmentNumber,
+        date: appointment.appointmentDate,
+        time: appointment.appointmentTime,
+        service: appointment.service,
+        status: appointment.status,
+      },
+      clinic: {
+        name: appointment.clinicId.name,
+        address: appointment.clinicId.address,
+        postcode: appointment.clinicId.fullAddress.postcode,
+      },
+      transaction: {
+        txnId: patientTreatment.transactionId.txnId,
+        responseCode: patientTreatment.transactionId.methodRes.data.responseCode,
+        platformFee: patientTreatment.transactionId.platformFee,
+        totalAmount: patientTreatment.transactionId.totalAmount,
+        amount: patientTreatment.transactionId.methodRes.data.amount,
+        merchantId: patientTreatment.transactionId.methodRes.data.merchantId,
+        paymentMethod: patientTreatment.transactionId.paymentMethod,
+        paymentInstrumentType: patientTreatment.transactionId.methodRes.data.paymentInstrument.type,
       },
     });
   } catch (error) {
