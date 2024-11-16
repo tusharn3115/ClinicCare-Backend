@@ -1,13 +1,13 @@
 export const appointmentCompletedTemplate = (data) => {
-    const dob = data.user.dob ? new Date(data.user.dob) : null;
-    const dobString = dob ? dob.toISOString().split('T')[0] : 'N/A'; // Default if no dob is available
-  
-    const followUpDate = data.treatmentDetails.followUpDate ? new Date(data.treatmentDetails.followUpDate) : null;
-    const followUpDateString = followUpDate ? followUpDate.toISOString().split('T')[0] : 'N/A'; // Default if no follow-up date
-  
-    const testPrescribed = Array.isArray(data.treatmentDetails.testPrescribed) ? data.treatmentDetails.testPrescribed : [];
-  
-    return `
+  const dob = data.user.dob ? new Date(data.user.dob) : null;
+  const dobString = dob ? dob.toISOString().split("T")[0] : "N/A"; // Default if no dob is available
+
+  const followUpDate = data.treatmentDetails.followUpDate ? new Date(data.treatmentDetails.followUpDate) : null;
+  const followUpDateString = followUpDate ? followUpDate.toISOString().split("T")[0] : "N/A"; // Default if no follow-up date
+
+  const testPrescribed = Array.isArray(data.treatmentDetails.testPrescribed) ? data.treatmentDetails.testPrescribed : [];
+
+  return `
       <!DOCTYPE html>
       <html>
         <head>
@@ -80,6 +80,14 @@ export const appointmentCompletedTemplate = (data) => {
               margin-top: 30px;
               text-align: left;
             }
+                   .thanks-message {
+              margin-top: 40px;
+              font-size: 18px;
+              color: #2273ce;
+              font-weight: bold;
+              text-align: center;
+              padding: 10px 0;
+            }
           </style>
         </head>
         <body>
@@ -100,15 +108,15 @@ export const appointmentCompletedTemplate = (data) => {
               </tr>
               <tr>
                 <th>Gender</th>
-                <td>${data.user.gender || 'N/A'}</td>
+                <td>${data.user.gender || "N/A"}</td>
               </tr>
               <tr>
                 <th>Email</th>
-                <td>${data.user.email || 'N/A'}</td>
+                <td>${data.user.email || "N/A"}</td>
               </tr>
               <tr>
                 <th>Phone</th>
-                <td>${data.user.mobile || 'N/A'}</td>
+                <td>${data.user.mobile || "N/A"}</td>
               </tr>
             </table>
   
@@ -116,23 +124,23 @@ export const appointmentCompletedTemplate = (data) => {
             <table>
               <tr>
                 <th>Appointment Number</th>
-                <td>${data.appointment.appointmentNumber || 'N/A'}</td>
+                <td>${data.appointment.appointmentNumber || "N/A"}</td>
               </tr>
               <tr>
                 <th>Date</th>
-                <td>${data.appointment.appointmentDate || 'N/A'}</td>
+                <td>${data.appointment.appointmentDate || "N/A"}</td>
               </tr>
               <tr>
                 <th>Time</th>
-                <td>${data.appointment.appointmentTime || 'N/A'}</td>
+                <td>${data.appointment.appointmentTime || "N/A"}</td>
               </tr>
               <tr>
                 <th>Treatment</th>
-                <td>${data.appointment.service.treatmentName || 'N/A'}</td>
+                <td>${data.appointment.service.treatmentName || "N/A"}</td>
               </tr>
               <tr>
                 <th>Specialty</th>
-                <td>${data.appointment.service.specialty || 'N/A'}</td>
+                <td>${data.appointment.service.specialty || "N/A"}</td>
               </tr>
             </table>
   
@@ -144,14 +152,18 @@ export const appointmentCompletedTemplate = (data) => {
                 <th>Routine</th>
                 <th>Duration</th>
               </tr>
-              ${data.treatmentDetails.medications.map(med => `
+              ${data.treatmentDetails.medications
+                .map(
+                  (med) => `
                 <tr>
-                  <td>${med.name || 'N/A'}</td>
-                  <td>${med.dose || 'N/A'}</td>
-                  <td>${med.routine || 'N/A'}</td>
-                  <td>${med.duration || 'N/A'} days</td>
+                  <td>${med.name || "N/A"}</td>
+                  <td>${med.dose || "N/A"}</td>
+                  <td>${med.routine || "N/A"}</td>
+                  <td>${med.duration || "N/A"} days</td>
                 </tr>
-              `).join('')}
+              `
+                )
+                .join("")}
             </table>
   
             <div class="section-title">Tests Prescribed</div>
@@ -159,22 +171,30 @@ export const appointmentCompletedTemplate = (data) => {
               <tr>
                 <th>Test Name</th>
               </tr>
-              ${testPrescribed.length > 0 ? testPrescribed.map(test => `
+              ${
+                testPrescribed.length > 0
+                  ? testPrescribed
+                      .map(
+                        (test) => `
                 <tr>
-                  <td>${test || 'N/A'}</td>
+                  <td>${test || "N/A"}</td>
                 </tr>
-              `).join('') : '<tr><td>No tests prescribed</td></tr>'}
+              `
+                      )
+                      .join("")
+                  : "<tr><td>No tests prescribed</td></tr>"
+              }
             </table>
   
             <div class="section-title">Transaction Details</div>
             <table>
               <tr>
                 <th>Transaction ID</th>
-                <td>${data.transactionDetails.txnId || 'N/A'}</td>
+                <td>${data.transactionDetails.txnId || "N/A"}</td>
               </tr>
               <tr>
                 <th>Status</th>
-                <td>${data.transactionDetails.methodRes?.data?.state || 'N/A'}</td>
+                <td>${data.transactionDetails.methodRes?.data?.state || "N/A"}</td>
               </tr>
               <tr>
                 <th>Amount</th>
@@ -182,7 +202,7 @@ export const appointmentCompletedTemplate = (data) => {
               </tr>
               <tr>
                 <th>Payment Method</th>
-                <td>${data.transactionDetails.paymentMethod || 'N/A'}</td>
+                <td>${data.transactionDetails.paymentMethod || "N/A"}</td>
               </tr>
             </table>
   
@@ -206,11 +226,11 @@ export const appointmentCompletedTemplate = (data) => {
             <table>
               <tr>
                 <th>Disease Name</th>
-                <td>${data.treatmentDetails.diseaseName || 'N/A'}</td>
+                <td>${data.treatmentDetails.diseaseName || "N/A"}</td>
               </tr>
               <tr>
                 <th>Symptoms</th>
-                <td>${data.treatmentDetails.symptoms || 'N/A'}</td>
+                <td>${data.treatmentDetails.symptoms || "N/A"}</td>
               </tr>
             </table>
   
@@ -222,13 +242,15 @@ export const appointmentCompletedTemplate = (data) => {
               </tr>
               <tr>
                 <th>Notes</th>
-                <td>${data.treatmentDetails.notes || 'N/A'}</td>
+                <td>${data.treatmentDetails.notes || "N/A"}</td>
               </tr>
             </table>
   
+            <div class="thanks-message">
+              <p>Thank you for choosing our services. We wish you a speedy recovery!</p>
+            </div>
           </div>
         </body>
       </html>
     `;
-  };
-  
+};
