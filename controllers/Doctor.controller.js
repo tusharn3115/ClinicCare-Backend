@@ -2181,3 +2181,44 @@ export const searchDoctorAllAppointmentsApi = asyncHandler(async (req, res) => {
     });
   }
 });
+
+// View Appointment api
+export const viewAppointmentApiByIdApi = asyncHandler(async (req, res) => {
+  const { patientTreatmentId } = req.params;
+  const activeDoctorId = req.user._id;
+  try {
+    const treatment = await PatientTreatment.findById(patientTreatmentId)
+      .populate("userId", "name email dob bloodGroup mobile profileUrl gender")
+      .populate("doctorId", "name specialization signatureUrl")
+      .populate("clinicId", "name address lat long fullAddress.postcode")
+      .populate("transactionId", "txnId amount platformFee totalAmount methodRes.data.responseCode")
+      .populate("appointmentId", "appointmentNumber status appointmentDuration appointmentTime appointmentDate service");
+    if (!treatment) {
+      return res.status(404).json({ status: false, message: "Patient treatment not found" });
+    }
+    let owner = false;
+    if (treatment.doctorId.equals(activeDoctorId)) {
+      owner = true;
+    }
+    res.json({
+      status: true,
+      documentOwner: owner,
+      treatmentDetails: {
+        medications: treatment.medications,
+        notes: treatment.notes,
+        followUpDate: treatment.followUpDate,
+        diseaseName: treatment.diseaseName,
+        symptoms: treatment.symptoms,
+        testPrescribed: treatment.testPrescribed,
+      },
+      transactionDetails: treatment.transactionId,
+      user: treatment.userId,
+      doctor: treatment.doctorId,
+      clinic: treatment.clinicId,
+      appointment: treatment.appointmentId,
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Internal server error" });
+  }
+});

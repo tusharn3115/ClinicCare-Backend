@@ -31,6 +31,7 @@ import {
   uploadDoctorPersonalDetailsApi,
   uploadDoctorQualificationDetailsApi,
   uploadFilesDocumentApi,
+  viewAppointmentApiByIdApi,
 } from "../controllers/Doctor.controller.js";
 import {
   clinicPhase1Validator,
@@ -200,5 +201,9 @@ router.route("/appointment/get-my-all-appointment").get(
 router.route("/appointment/search-get-my-all-appointment").get(
   DoctorVerifyMiddleware,
   searchDoctorAllAppointmentsApi
+);
+router.route("/appointment/view-appointment-by-id-doctor/:patientTreatmentId").get(
+  DoctorVerifyMiddleware,
+  viewAppointmentApiByIdApi
 );
 export default router;
