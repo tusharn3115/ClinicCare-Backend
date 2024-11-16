@@ -198,7 +198,8 @@ export const appointmentCompletedTemplate = (data) => {
               </tr>
               <tr>
                 <th>Amount</th>
-                <td>₹${data.transactionDetails.amount || 0}</td>
+               <td>₹${(data.transactionDetails.amount / 100).toFixed(2) || "0.00"}</td>
+
               </tr>
               <tr>
                 <th>Payment Method</th>
