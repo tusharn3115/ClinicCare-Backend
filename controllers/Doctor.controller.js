@@ -4,12 +4,12 @@ import Appointment from "../models/Appointment.model.js";
 import Transaction from "../models/Transaction.model.js";
 import PatientTreatment from "../models/PatientTreatment.model.js";
 import User from "../models/User.model.js";
-
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { uploadOnCloudinary } from "../utils/Cloudinary.js";
 import { v2 as cloudinary } from "cloudinary";
 import crypto from "crypto";
 import axios from "axios";
+import { sendEmail } from "../utils/SendEmail.js";
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
   api_key: process.env.CLOUDINARY_API_KEY,
@@ -18,6 +18,7 @@ cloudinary.config({
 import Service from "../models/Services.model.js";
 import moment from "moment-timezone";
 import Patient from "../models/Patient.model.js";
+import { appointmentCompletedTemplate } from "../utils/EmailTemplate/TreatmentCompleteTheme.js";
 
 const getPublicIdFromUrl = (url) => {
   const urlParts = url.split("/");
@@ -1839,7 +1840,34 @@ export const processAppointmentByAppointmentId = async (req, res) => {
     await newTreatment.save();
     await Appointment.findByIdAndUpdate(appointmentId, { status: "completed" }, { new: true });
 
+    const treatment = await PatientTreatment.findById(newTreatment._id)
+      .populate("userId", "name email dob bloodGroup mobile profileUrl gender")
+      .populate("doctorId", "name specialization signatureUrl")
+      .populate("clinicId", "name address lat long fullAddress.postcode")
+      .populate("transactionId", "txnId amount platformFee totalAmount paymentMethod methodRes" )
+      .populate("appointmentId", "appointmentNumber status appointmentDuration appointmentTime appointmentDate service");
+    let fullData = {
+      status: true,
+  
+      treatmentDetails: {
+        medications: treatment.medications,
+        notes: treatment.notes,
+        followUpDate: treatment.followUpDate,
+        diseaseName: treatment.diseaseName,
+        symptoms: treatment.symptoms,
+        testPrescribed: treatment.testPrescribed,
+      },
+      transactionDetails: treatment.transactionId,
+      user: treatment.userId,
+      doctor: treatment.doctorId,
+      clinic: treatment.clinicId,
+      appointment: treatment.appointmentId,
+    };
+    const emailContent = appointmentCompletedTemplate(fullData);
+    await sendEmail(fullData.user.email, "Appointment Completed Successfully- Clinic Care", emailContent);
+
     res.status(201).json({
+      id: newTreatment._id,
       message: "Patient treatment added successfully",
     });
   } catch (error) {
