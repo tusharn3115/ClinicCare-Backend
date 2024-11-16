@@ -2492,3 +2492,203 @@ export const rejectedAppointmentByIdApi = asyncHandler(async (req, res) => {
     res.status(500).json({ message: "Internal server error" });
   }
 });
+
+// Transaction
+
+export const getAllTransactionDetailsByDoctorApi = asyncHandler(async (req, res) => {
+  try {
+    const doctorId = req.user._id;
+
+    // Pagination parameters
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+    const skip = (page - 1) * limit;
+
+    // Find all appointments for the doctor
+    const appointments = await Appointment.find({ doctorId })
+      .select("appointmentNumber appointmentDate appointmentTime service userId")
+      .populate({
+        path: "userId",
+        model: User,
+        select: "name profileUrl _id",
+      })
+      .skip(skip)
+      .limit(limit)
+      .exec();
+
+    if (!appointments.length) {
+      return res.status(404).json({
+        success: false,
+        message: "No appointments found for the doctor.",
+      });
+    }
+
+    // Sort appointments based on appointmentDate and appointmentTime (latest first)
+    appointments.sort((a, b) => {
+      // Combine appointmentDate and appointmentTime to create a Date string for comparison
+      const dateA = `${a.appointmentDate} ${a.appointmentTime}`;
+      const dateB = `${b.appointmentDate} ${b.appointmentTime}`;
+
+      return new Date(dateB) - new Date(dateA); // Sort in descending order (latest first)
+    });
+
+    // Process each appointment to fetch transaction details
+    const transactions = await Promise.all(
+      appointments.map(async (appointment) => {
+        const patientTransaction = await Patient.findOne({
+          appointmentId: appointment._id,
+        }).populate({
+          path: "transactionId",
+          model: Transaction,
+          select: "txnId amount",
+        });
+
+        if (patientTransaction) {
+          return {
+            transactionId: patientTransaction.transactionId._id.toString(),
+            userName: appointment.userId.name,
+            userProfileUrl: appointment.userId.profileUrl,
+            appointmentDate: appointment.appointmentDate,
+            appointmentTime: appointment.appointmentTime,
+            appointmentNumber: appointment.appointmentNumber,
+            txnId: patientTransaction.transactionId.txnId,
+            amount: (patientTransaction.transactionId.amount / 100).toFixed(2), // Convert amount to decimal format
+          };
+        }
+      })
+    );
+
+    // Filter out any undefined values (if a transaction was not found for an appointment)
+    const detailedTransactions = transactions.filter(Boolean);
+
+    // Pagination logic
+    const totalAppointments = await Appointment.countDocuments({ doctorId });
+    const totalPages = Math.ceil(totalAppointments / limit);
+
+    return res.status(200).json({
+      success: true,
+      message: "Transactions retrieved successfully.",
+      data: detailedTransactions.length ? detailedTransactions : [],
+      pagination: {
+        currentPage: page,
+        totalPages: totalPages,
+        totalRecords: totalAppointments,
+        limit: limit,
+        hasPrevPage: page > 1,
+        hasNextPage: page < totalPages,
+      },
+    });
+  } catch (error) {
+    console.error("Error fetching transactions: ", error);
+    return res.status(500).json({
+      success: false,
+      message: "Error fetching transaction details.",
+      error: error.message,
+    });
+  }
+});
+
+export const searchTransactionDetailsApi = asyncHandler(async (req, res) => {
+  try {
+    const doctorId = req.user._id;
+
+    // Pagination parameters
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+    const skip = (page - 1) * limit;
+
+    let filter = { doctorId };
+
+    // Step 1: Filter by appointmentNumber (if provided)
+    if (req.query.appointmentNumber) {
+      filter["appointmentNumber"] = parseInt(req.query.appointmentNumber);
+    }
+
+    // Step 2: Filter by patientName (if provided)
+    if (req.query.patientName) {
+      const user = await User.findOne({
+        name: { $regex: req.query.patientName, $options: "i" }, // Case-insensitive search for name
+      }).select("_id");
+
+      if (user) {
+        filter.userId = user._id;
+      } else {
+        return res.status(200).json({
+          success: true,
+          message: "No transactions found for the given patient name.",
+          data: [],
+          pagination: {
+            currentPage: page,
+            totalPages: 1,
+            totalRecords: 0,
+            limit: limit,
+            hasPrevPage: false,
+            hasNextPage: false,
+          },
+        });
+      }
+    }
+
+    // Step 3: Filter by appointmentDate (if provided)
+    if (req.query.appointmentDate) {
+      filter["appointmentDate"] = req.query.appointmentDate; // Match exact date
+    }
+
+    // Step 4: Case-insensitive filter for txnId (if provided) for transactions
+    let txnFilter = {};
+    if (req.query.txnId) {
+      txnFilter["txnId"] = { $regex: new RegExp(req.query.txnId, 'i') }; // Case-insensitive txnId search
+    }
+
+
+    // Fetch the filtered appointments
+    const appointments = await Appointment.find(filter)
+      .skip(skip)
+      .limit(limit)
+      .select("_id appointmentNumber appointmentDate appointmentTime");
+
+
+    // Step 5: Now filter transactions using the txnFilter and appointments
+    const transactions = await Transaction.find({ ...txnFilter, appointmentId: { $in: appointments.map(a => a._id) } });
+
+    // Fetch corresponding user details for each transaction
+    const users = await Promise.all(
+      transactions.map((transaction) => User.findById(transaction.userId))
+    );
+
+    const transactionDetails = transactions.map((transaction, index) => ({
+      transactionId: transaction._id,
+      userName: users[index].name,
+      userProfileUrl: users[index].profileUrl,
+      appointmentDate: appointments.find(a => a._id.toString() === transaction.appointmentId.toString()).appointmentDate,
+      appointmentTime: appointments.find(a => a._id.toString() === transaction.appointmentId.toString()).appointmentTime,
+      appointmentNumber: appointments.find(a => a._id.toString() === transaction.appointmentId.toString()).appointmentNumber,
+      txnId: transaction.txnId,
+      amount: transaction.amount.toFixed(2),
+    }));
+
+    return res.status(200).json({
+      success: true,
+      message: "Transactions retrieved successfully.",
+      data: transactionDetails,
+      pagination: {
+        currentPage: page,
+        totalPages: Math.ceil(transactions.length / limit), // Pagination total pages based on transactions length
+        totalRecords: transactions.length, // Total records will be the filtered transaction length
+        limit: limit,
+        hasPrevPage: page > 1,
+        hasNextPage: page * limit < transactions.length, // Check if next page exists
+      },
+    });
+  } catch (error) {
+    console.error("Error searching transactions: ", error);
+    return res.status(500).json({
+      success: false,
+      message: "Error searching transaction details.",
+      error: error.message,
+    });
+  }
+});
+
+
+

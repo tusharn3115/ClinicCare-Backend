@@ -11,6 +11,7 @@ import {
   deleteMyDoctorServiceApi,
   fetchDoctorAppointmentById,
   getAllDetailedAppointmentsApi,
+  getAllTransactionDetailsByDoctorApi,
   getAppointmentStatsApi,
   getDetailedAppointmentsApi,
   getMyClinicByIdApi,
@@ -26,6 +27,7 @@ import {
   rejectedAppointmentByIdApi,
   searchDoctorAllAppointmentsApi,
   searchTodayAppointmentsByTime,
+  searchTransactionDetailsApi,
   serviceMySearchApi,
   updateDoctorServiceApi,
   uploadClinicPhotosApi,
@@ -173,7 +175,10 @@ router.route("/appointment/get-today-appointment-by-patient-name/:userName").get
 router.route("/appointment/get-today-appointment-by-treatment-name/:treatmentName").get(DoctorVerifyMiddleware, getTodayAppointmentsByTreatmentName);
 router.route("/appointment/get-today-appointment-by-time/:time").get(DoctorVerifyMiddleware, searchTodayAppointmentsByTime);
 router.route("/appointment/get-doctor-appointment-by-id/:appointmentId").get(DoctorVerifyMiddleware, fetchDoctorAppointmentById);
-
+router.route("/appointment/search-get-my-all-appointment").get(
+  DoctorVerifyMiddleware,
+  searchDoctorAllAppointmentsApi
+);
 // process
 router.route("/appointment/process-appointment-by-id/:appointmentId").post(
   processAppointmentValidator,
@@ -221,6 +226,18 @@ router.route("/patient/view-rejected-appointment-by-id-doctor/:appointmentId").g
   DoctorVerifyMiddleware,
   rejectedAppointmentByIdApi
 );
+
+
+// Transaction
+router.route("/transaction/get-my-all-transaction").get(
+  DoctorVerifyMiddleware,
+  getAllTransactionDetailsByDoctorApi
+);
+router.route("/transaction/search-my-all-transaction").get(
+  DoctorVerifyMiddleware,
+  searchTransactionDetailsApi
+);
+
 
 
 export default router;
