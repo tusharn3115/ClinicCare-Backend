@@ -22,6 +22,7 @@ import {
   getTodayAppointmentByAppointmentNumber,
   getTodayAppointmentsByTreatmentName,
   getTodayAppointmentsByUserName,
+  getTransactionByIdApi,
   processAppointmentByAppointmentId,
   processRejectAppointmentByAppointmentId,
   rejectedAppointmentByIdApi,
@@ -175,10 +176,7 @@ router.route("/appointment/get-today-appointment-by-patient-name/:userName").get
 router.route("/appointment/get-today-appointment-by-treatment-name/:treatmentName").get(DoctorVerifyMiddleware, getTodayAppointmentsByTreatmentName);
 router.route("/appointment/get-today-appointment-by-time/:time").get(DoctorVerifyMiddleware, searchTodayAppointmentsByTime);
 router.route("/appointment/get-doctor-appointment-by-id/:appointmentId").get(DoctorVerifyMiddleware, fetchDoctorAppointmentById);
-router.route("/appointment/search-get-my-all-appointment").get(
-  DoctorVerifyMiddleware,
-  searchDoctorAllAppointmentsApi
-);
+router.route("/appointment/search-get-my-all-appointment").get(DoctorVerifyMiddleware, searchDoctorAllAppointmentsApi);
 // process
 router.route("/appointment/process-appointment-by-id/:appointmentId").post(
   processAppointmentValidator,
@@ -194,50 +192,23 @@ router.route("/appointment/process-appointment-by-id/:appointmentId").post(
   processAppointmentByAppointmentId
 );
 // reject
-router.route("/appointment/process-reject-appointment-by-id/:appointmentId").patch(
-  DoctorVerifyMiddleware,
-  processRejectAppointmentByAppointmentId
-);
-
+router.route("/appointment/process-reject-appointment-by-id/:appointmentId").patch(DoctorVerifyMiddleware, processRejectAppointmentByAppointmentId);
 
 // All Appointment
 
-router.route("/appointment/get-my-all-appointment").get(
-  DoctorVerifyMiddleware,
-  getAllDetailedAppointmentsApi
-);
+router.route("/appointment/get-my-all-appointment").get(DoctorVerifyMiddleware, getAllDetailedAppointmentsApi);
 
-router.route("/appointment/view-appointment-by-id-doctor/:patientTreatmentId").get(
-  DoctorVerifyMiddleware,
-  viewAppointmentApiByIdApi
-);
-
+router.route("/appointment/view-appointment-by-id-doctor/:patientTreatmentId").get(DoctorVerifyMiddleware, viewAppointmentApiByIdApi);
 
 // PAtient Api
-router.route("/patient/view-patient-by-id-doctor/:userId").get(
-  DoctorVerifyMiddleware,
-  viewPatientDetailsByIdApi
-);
-router.route("/patient/view-appointment-by-id-doctor/:patientTreatmentId").get(
-  DoctorVerifyMiddleware,
-  viewAppointmentApiByLowIdApi
-);
-router.route("/patient/view-rejected-appointment-by-id-doctor/:appointmentId").get(
-  DoctorVerifyMiddleware,
-  rejectedAppointmentByIdApi
-);
-
+router.route("/patient/view-patient-by-id-doctor/:userId").get(DoctorVerifyMiddleware, viewPatientDetailsByIdApi);
+router.route("/patient/view-appointment-by-id-doctor/:patientTreatmentId").get(DoctorVerifyMiddleware, viewAppointmentApiByLowIdApi);
+router.route("/patient/view-rejected-appointment-by-id-doctor/:appointmentId").get(DoctorVerifyMiddleware, rejectedAppointmentByIdApi);
 
 // Transaction
-router.route("/transaction/get-my-all-transaction").get(
-  DoctorVerifyMiddleware,
-  getAllTransactionDetailsByDoctorApi
-);
-router.route("/transaction/search-my-all-transaction").get(
-  DoctorVerifyMiddleware,
-  searchTransactionDetailsApi
-);
+router.route("/transaction/get-my-all-transaction").get(DoctorVerifyMiddleware, getAllTransactionDetailsByDoctorApi);
+router.route("/transaction/search-my-all-transaction").get(DoctorVerifyMiddleware, searchTransactionDetailsApi);
 
-
+router.route("/transaction/get-my-all-transaction/:transactionId").get(DoctorVerifyMiddleware, getTransactionByIdApi);
 
 export default router;

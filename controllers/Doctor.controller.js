@@ -2637,32 +2637,25 @@ export const searchTransactionDetailsApi = asyncHandler(async (req, res) => {
     // Step 4: Case-insensitive filter for txnId (if provided) for transactions
     let txnFilter = {};
     if (req.query.txnId) {
-      txnFilter["txnId"] = { $regex: new RegExp(req.query.txnId, 'i') }; // Case-insensitive txnId search
+      txnFilter["txnId"] = { $regex: new RegExp(req.query.txnId, "i") }; // Case-insensitive txnId search
     }
 
-
     // Fetch the filtered appointments
-    const appointments = await Appointment.find(filter)
-      .skip(skip)
-      .limit(limit)
-      .select("_id appointmentNumber appointmentDate appointmentTime");
-
+    const appointments = await Appointment.find(filter).skip(skip).limit(limit).select("_id appointmentNumber appointmentDate appointmentTime");
 
     // Step 5: Now filter transactions using the txnFilter and appointments
-    const transactions = await Transaction.find({ ...txnFilter, appointmentId: { $in: appointments.map(a => a._id) } });
+    const transactions = await Transaction.find({ ...txnFilter, appointmentId: { $in: appointments.map((a) => a._id) } });
 
     // Fetch corresponding user details for each transaction
-    const users = await Promise.all(
-      transactions.map((transaction) => User.findById(transaction.userId))
-    );
+    const users = await Promise.all(transactions.map((transaction) => User.findById(transaction.userId)));
 
     const transactionDetails = transactions.map((transaction, index) => ({
       transactionId: transaction._id,
       userName: users[index].name,
       userProfileUrl: users[index].profileUrl,
-      appointmentDate: appointments.find(a => a._id.toString() === transaction.appointmentId.toString()).appointmentDate,
-      appointmentTime: appointments.find(a => a._id.toString() === transaction.appointmentId.toString()).appointmentTime,
-      appointmentNumber: appointments.find(a => a._id.toString() === transaction.appointmentId.toString()).appointmentNumber,
+      appointmentDate: appointments.find((a) => a._id.toString() === transaction.appointmentId.toString()).appointmentDate,
+      appointmentTime: appointments.find((a) => a._id.toString() === transaction.appointmentId.toString()).appointmentTime,
+      appointmentNumber: appointments.find((a) => a._id.toString() === transaction.appointmentId.toString()).appointmentNumber,
       txnId: transaction.txnId,
       amount: transaction.amount.toFixed(2),
     }));
@@ -2690,5 +2683,58 @@ export const searchTransactionDetailsApi = asyncHandler(async (req, res) => {
   }
 });
 
+export const getTransactionByIdApi = asyncHandler(async (req, res) => {
+  try {
+    const { transactionId } = req.params;
 
+    // Fetch the transaction by ID
+    const transaction = await Transaction.findById(transactionId);
 
+    // Check if the transaction exists
+    if (!transaction) {
+      return res.status(404).json({
+        success: false,
+        message: "Transaction not found",
+      });
+    }
+
+    // Prepare the response data with the necessary fields
+    const transactionDetails = {
+      paymentMethod: transaction.paymentMethod,
+      txnId: transaction.txnId,
+      platformFee: transaction.platformFee,
+      totalAmount: transaction.totalAmount,
+      transactionId: transaction._id,
+      methodRes: {
+        message: transaction.methodRes.message,
+        data: {
+          merchantId: transaction.methodRes.data.merchantId,
+          merchantTransactionId: transaction.methodRes.data.merchantTransactionId,
+          amount: transaction.methodRes.data.amount,
+          state: transaction.methodRes.data.state,
+          responseCode: transaction.methodRes.data.responseCode,
+          paymentInstrument: {
+            type: transaction.methodRes.data.paymentInstrument.type,
+            cardType: transaction.methodRes.data.paymentInstrument.cardType,
+            pgTransactionId: transaction.methodRes.data.paymentInstrument.pgTransactionId,
+            brn: transaction.methodRes.data.paymentInstrument.brn,
+          },
+        },
+      },
+    };
+
+    // Return the filtered data in the response
+    return res.status(200).json({
+      success: true,
+      message: "Transaction retrieved successfully",
+      data: transactionDetails,
+    });
+  } catch (error) {
+    console.error("Error fetching transaction:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Server error while fetching transaction details",
+      error: error.message,
+    });
+  }
+});
