@@ -1239,7 +1239,7 @@ export const getDetailedAppointmentsApi = asyncHandler(async (req, res) => {
       .populate({
         path: "userId",
         model: User,
-        select: "name dob profileUrl",
+        select: "name dob profileUrl _id",
       })
       .populate({
         path: "clinicId",
@@ -1269,6 +1269,7 @@ export const getDetailedAppointmentsApi = asyncHandler(async (req, res) => {
         appointmentNumber: appointment.appointmentNumber,
         userName: appointment.userId?.name,
         userDob: appointment.userId?.dob,
+        userId: appointment.userId?._id,
         userProfileUrl: appointment.userId?.profileUrl,
         treatmentName: appointment.service?.treatmentName,
         specialty: appointment.service?.specialty,
@@ -1312,6 +1313,7 @@ export const getDetailedAppointmentsApi = asyncHandler(async (req, res) => {
       appointmentNumber: appointment.appointmentNumber,
       userName: appointment.userId?.name,
       userDob: appointment.userId?.dob,
+      userId: appointment.userId?._id,
       userProfileUrl: appointment.userId?.profileUrl,
       treatmentName: appointment.service?.treatmentName,
       specialty: appointment.service?.specialty,
@@ -1463,7 +1465,7 @@ export const getTodayAppointmentByAppointmentNumber = asyncHandler(async (req, r
       .populate({
         path: "userId",
         model: User,
-        select: "name dob profileUrl gender",
+        select: "name dob profileUrl gender _id",
       })
       .populate({
         path: "clinicId",
@@ -1491,6 +1493,7 @@ export const getTodayAppointmentByAppointmentNumber = asyncHandler(async (req, r
         userDob: user.dob || "N/A",
         userProfileUrl: user.profileUrl || "N/A",
         userGender: user.gender || "N/A",
+        userId: user?._id,
         treatmentName: appointment.service?.treatmentName || "N/A",
         specialty: appointment.service?.specialty || "N/A",
         clinicAddress: clinic.address || "N/A",
@@ -1538,8 +1541,8 @@ export const getTodayAppointmentsByUserName = asyncHandler(async (req, res) => {
     const appointments = await Appointment.find({
       doctorId, // Ensure only appointments for the logged-in doctor are retrieved
       appointmentDate: todayDate, // Filter for today's appointments
-      status: "pending", // Only pending appointments
     })
+
       .select("appointmentNumber appointmentDate appointmentTime service clinicId userId status")
       .populate({
         path: "clinicId",
@@ -1550,7 +1553,7 @@ export const getTodayAppointmentsByUserName = asyncHandler(async (req, res) => {
 
     const filteredAppointments = [];
     for (const appointment of appointments) {
-      const user = await User.findById(appointment.userId).select("name dob profileUrl gender");
+      const user = await User.findById(appointment.userId).select("name dob profileUrl gender _id");
 
       if (user && user.name.toLowerCase().includes(trimmedUserName)) {
         filteredAppointments.push({
@@ -1558,6 +1561,7 @@ export const getTodayAppointmentsByUserName = asyncHandler(async (req, res) => {
           appointmentNumber: appointment.appointmentNumber,
           userName: user.name,
           userDob: user.dob,
+          userId: user._id,
           userProfileUrl: user.profileUrl,
           userGender: user.gender,
           treatmentName: appointment.service?.treatmentName,
@@ -1619,7 +1623,7 @@ export const getTodayAppointmentsByTreatmentName = asyncHandler(async (req, res)
       .populate({
         path: "userId",
         model: User,
-        select: "name dob profileUrl gender",
+        select: "name dob profileUrl gender _id",
       })
       .populate({
         path: "clinicId",
@@ -1641,6 +1645,7 @@ export const getTodayAppointmentsByTreatmentName = asyncHandler(async (req, res)
       appointmentNumber: appointment.appointmentNumber,
       userName: appointment.userId?.name,
       userDob: appointment.userId?.dob,
+      userId: appointment.userId?._id,
       userProfileUrl: appointment.userId?.profileUrl,
       userGender: appointment.userId?.gender,
       treatmentName: appointment.service?.treatmentName,
@@ -1686,7 +1691,7 @@ export const searchTodayAppointmentsByTime = asyncHandler(async (req, res) => {
       .populate({
         path: "userId",
         model: "User",
-        select: "name dob profileUrl gender",
+        select: "name dob profileUrl gender _id",
       })
       .populate({
         path: "clinicId",
@@ -1700,6 +1705,7 @@ export const searchTodayAppointmentsByTime = asyncHandler(async (req, res) => {
       appointmentNumber: appointment.appointmentNumber,
       userName: appointment.userId?.name,
       userDob: appointment.userId?.dob,
+      userId: appointment.userId?._id,
       userProfileUrl: appointment.userId?.profileUrl,
       userGender: appointment.userId?.gender,
       treatmentName: appointment.service?.treatmentName,
@@ -1844,11 +1850,11 @@ export const processAppointmentByAppointmentId = async (req, res) => {
       .populate("userId", "name email dob bloodGroup mobile profileUrl gender")
       .populate("doctorId", "name specialization signatureUrl")
       .populate("clinicId", "name address lat long fullAddress.postcode")
-      .populate("transactionId", "txnId amount platformFee totalAmount paymentMethod methodRes" )
+      .populate("transactionId", "txnId amount platformFee totalAmount paymentMethod methodRes")
       .populate("appointmentId", "appointmentNumber status appointmentDuration appointmentTime appointmentDate service");
     let fullData = {
       status: true,
-  
+
       treatmentDetails: {
         medications: treatment.medications,
         notes: treatment.notes,
