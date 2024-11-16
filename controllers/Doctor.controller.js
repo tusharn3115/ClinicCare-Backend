@@ -2243,6 +2243,9 @@ export const viewAppointmentApiByIdApi = asyncHandler(async (req, res) => {
     let owner = false;
     if (treatment.doctorId.equals(activeDoctorId)) {
       owner = true;
+    }else{
+      return res.status(404).json({ status: false, message: "You don't have permission to access this document" });
+
     }
     res.json({
       status: true,
@@ -2282,9 +2285,17 @@ export const viewPatientDetailsByIdApi = asyncHandler(async (req, res) => {
       return res.status(404).json({ status: false, message: "Patient not found" });
     }
 
-    const appointments = await Appointment.find({ userId: patient.userId._id }).limit(limit).populate("serviceId", "treatmentName specialty").populate("doctorId", "name specialization").exec();
+    const appointments = await Appointment.find({ userId: patient.userId._id })
+      .limit(limit + 1) // Fetch one extra record
+      .populate("serviceId", "treatmentName specialty")
+      .populate("doctorId", "name specialization")
+      .exec();
 
-    const hasMore = appointments.length === limit;
+    const hasMore = appointments.length > limit;
+
+    if (hasMore) {
+      appointments.pop(); // Remove the extra record
+    }
 
     // Sort appointments by appointmentDate, then by time (PM first, then AM)
     const sortedAppointments = appointments
@@ -2317,20 +2328,24 @@ export const viewPatientDetailsByIdApi = asyncHandler(async (req, res) => {
     const medicalHistory = await Promise.all(
       sortedAppointments.map(async (appointment) => {
         let treatmentNameOrDisease = appointment.serviceId.treatmentName;
+        let patientTreatmentId = null; // Initialize with null
 
         if (appointment.status === "completed" || appointment.status === "rejected") {
           const patientTreatment = await PatientTreatment.findOne({ appointmentId: appointment._id });
 
           if (patientTreatment) {
             treatmentNameOrDisease = patientTreatment.diseaseName || appointment.serviceId.treatmentName;
+            patientTreatmentId = patientTreatment._id; // Include patientTreatmentId
           }
         }
 
         return {
           appointmentNumber: appointment.appointmentNumber,
+          appointmentStatus: appointment.status,
           treatmentNameOrDisease,
           appointmentDate: appointment.appointmentDate,
           appointmentTime: appointment.appointmentTime,
+          patientTreatmentId, // Add the treatment ID if available
         };
       })
     );
@@ -2348,5 +2363,65 @@ export const viewPatientDetailsByIdApi = asyncHandler(async (req, res) => {
   } catch (error) {
     console.log(error);
     return res.status(500).json({ status: false, message: "Patient server error" });
+  }
+});
+
+
+export const viewAppointmentApiByLowIdApi = asyncHandler(async (req, res) => {
+  const { patientTreatmentId } = req.params;
+  const activeDoctorId = req.user._id;
+
+  try {
+    const treatment = await PatientTreatment.findById(patientTreatmentId)
+      .populate("userId", "name profileUrl")
+      .populate("doctorId", "name specialization degree")
+      .populate("clinicId", "name address lat long")
+      .populate("appointmentId", "appointmentDate appointmentTime appointmentNumber status service");
+
+    if (!treatment) {
+      return res.status(404).json({ status: false, message: "Patient treatment not found" });
+    }
+
+    // Check if the logged-in doctor is the owner of the treatment document
+    const owner = treatment.doctorId.equals(activeDoctorId);
+
+    // Prepare response data with only the required fields
+    res.json({
+      status: true,
+      documentOwner: owner,
+      treatmentDetails: {
+        medications: treatment.medications,
+        notes: treatment.notes,
+        followUpDate: treatment.followUpDate,
+        diseaseName: treatment.diseaseName,
+        symptoms: treatment.symptoms,
+        testPrescribed: treatment.testPrescribed,
+      },
+      user: {
+        name: treatment.userId.name,
+        profileUrl: treatment.userId.profileUrl,
+      },
+      appointment: {
+        date: treatment.appointmentId.appointmentDate,
+        time: treatment.appointmentId.appointmentTime,
+        number: treatment.appointmentId.appointmentNumber,
+        status: treatment.appointmentId.status,
+        service: treatment.appointmentId.service, // Include appointment service details
+      },
+      clinic: {
+        name: treatment.clinicId.name,
+        address: treatment.clinicId.address,
+        lat: treatment.clinicId.lat,
+        long: treatment.clinicId.long, // Include latitude and longitude
+      },
+      doctor: {
+        name: treatment.doctorId.name,
+        degree: treatment.doctorId.degree,
+        specialization: treatment.doctorId.specialization,
+      },
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Internal server error" });
   }
 });
