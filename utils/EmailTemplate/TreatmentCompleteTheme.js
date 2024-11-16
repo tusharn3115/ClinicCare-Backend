@@ -255,3 +255,195 @@ export const appointmentCompletedTemplate = (data) => {
       </html>
     `;
 };
+
+export const appointmentRejectTemplate = (data) => {
+  console.log(data);
+  const dob = data.treatment.userId.dob ? new Date(data.treatment.userId.dob) : null;
+  const dobString = dob ? dob.toISOString().split("T")[0] : "N/A";
+
+  // Extract appointment details from AppData
+  const appointment = data.AppData;
+  const transaction = data.treatment.transactionId; // Updated to use data.treatment.transactionId
+  const doctor = data.AppData.doctorId;
+
+  return `
+        <!DOCTYPE html>
+        <html>
+          <head>
+            <style>
+              body {
+                font-family: Arial, sans-serif;
+                background-color: #f4f7fa;
+                margin: 0;
+                padding: 0;
+              }
+              .container {
+                background-color: #ffffff;
+                margin: 0 auto;
+                padding: 40px 20px;
+                border-radius: 8px;
+                box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+                max-width: 600px;
+                text-align: center;
+              }
+              h1 {
+                color: #e74c3c;
+                font-size: 28px;
+                margin-bottom: 20px;
+                font-weight: bold;
+              }
+              p {
+                color: #666666;
+                font-size: 16px;
+                margin-bottom: 20px;
+                line-height: 1.5;
+              }
+              .button {
+                display: inline-block;
+                padding: 12px 24px;
+                font-size: 16px;
+                color: #ffffff;
+                background-color: #e74c3c;
+                border-radius: 4px;
+                text-decoration: none;
+                margin-top: 20px;
+                transition: background-color 0.3s;
+              }
+              .button:hover {
+                background-color: #c0392b;
+              }
+              .footer {
+                margin-top: 20px;
+                font-size: 14px;
+                color: #aaaaaa;
+              }
+              table {
+                width: 100%;
+                border-collapse: collapse;
+                margin-top: 20px;
+              }
+              table, th, td {
+                border: 1px solid #dddddd;
+                text-align: left;
+                padding: 8px;
+              }
+              th {
+                background-color: #f8f9fa;
+              }
+              .section-title {
+                background-color: #e74c3c;
+                color: #ffffff;
+                padding: 10px;
+                font-size: 16px;
+                font-weight: bold;
+                margin-top: 30px;
+                text-align: left;
+              }
+              .thanks-message {
+                margin-top: 40px;
+                font-size: 18px;
+                color: #e74c3c;
+                font-weight: bold;
+                text-align: center;
+                padding: 10px 0;
+              }
+            </style>
+          </head>
+          <body>
+            <div class="container">
+              <h1>Appointment Rejected</h1>
+              <p>Hello ${data.treatment.userId.name},</p>
+              <p>We regret to inform you that your appointment with Dr. ${doctor.name} scheduled for ${appointment.appointmentDate} has been rejected.</p>
+    
+              <div class="section-title">Patient Information</div>
+              <table>
+                <tr>
+                  <th>Name</th>
+                  <td>${data.treatment.userId.name}</td>
+                </tr>
+                <tr>
+                  <th>Birthday</th>
+                  <td>${dobString}</td>
+                </tr>
+                <tr>
+                  <th>Gender</th>
+                  <td>${data.treatment.userId.gender || "N/A"}</td>
+                </tr>
+                <tr>
+                  <th>Email</th>
+                  <td>${data.treatment.userId.email || "N/A"}</td>
+                </tr>
+                <tr>
+                  <th>Phone</th>
+                  <td>${data.treatment.userId.mobile || "N/A"}</td>
+                </tr>
+              </table>
+    
+              <div class="section-title">Appointment Details</div>
+              <table>
+                <tr>
+                  <th>Appointment Number</th>
+                  <td>${appointment.appointmentNumber || "N/A"}</td>
+                </tr>
+                <tr>
+                  <th>Date</th>
+                  <td>${appointment.appointmentDate || "N/A"}</td>
+                </tr>
+                <tr>
+                  <th>Time</th>
+                  <td>${appointment.appointmentTime || "N/A"}</td>
+                </tr>
+                <tr>
+                  <th>Treatment</th>
+                  <td>${appointment.service.treatmentName || "N/A"}</td>
+                </tr>
+                <tr>
+                  <th>Specialty</th>
+                  <td>${appointment.service.specialty || "N/A"}</td>
+                </tr>
+              </table>
+  
+              <div class="section-title">Transaction Details</div>
+              <table>
+                <tr>
+                  <th>Transaction ID</th>
+                  <td>${transaction.txnId || "N/A"}</td> <!-- Updated to use data.treatment.transactionId -->
+                </tr>
+                <tr>
+                  <th>Status</th>
+                  <td>${transaction.methodRes?.data?.state || "N/A"}</td> <!-- Updated to use data.treatment.transactionId -->
+                </tr>
+                <tr>
+                  <th>Amount</th>
+                 <td>₹${(transaction.amount / 100).toFixed(2) || "0.00"}</td> <!-- Updated to use data.treatment.transactionId -->
+                </tr>
+                <tr>
+                  <th>Payment Method</th>
+                  <td>${transaction.paymentMethod || "N/A"}</td> <!-- Updated to use data.treatment.transactionId -->
+                </tr>
+              </table>
+    
+              <div class="section-title">Payment Details</div>
+              <table>
+                <tr>
+                  <th>Fees</th>
+                  <td>₹${appointment.service.fees || 0}</td>
+                </tr>
+                <tr>
+                  <th>Platform Fee</th>
+                  <td>₹${appointment.service.platformFee || 0}</td>
+                </tr>
+                <tr>
+                  <th>Total Amount</th>
+                  <td>₹${appointment.service.fees + appointment.service.platformFee || 0}</td>
+                </tr>
+              </table>
+    
+              <div class="thanks-message">
+                <p>Thank you for choosing our services. If you have any questions or need further assistance, feel free to contact us.</p>
+              </div>
+            </div>
+          </body>
+        </html>
+    `;
+};

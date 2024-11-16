@@ -198,10 +198,7 @@ router.route("/appointment/get-my-all-appointment").get(
   DoctorVerifyMiddleware,
   getAllDetailedAppointmentsApi
 );
-router.route("/appointment/search-get-my-all-appointment").get(
-  DoctorVerifyMiddleware,
-  searchDoctorAllAppointmentsApi
-);
+
 router.route("/appointment/view-appointment-by-id-doctor/:patientTreatmentId").get(
   DoctorVerifyMiddleware,
   viewAppointmentApiByIdApi

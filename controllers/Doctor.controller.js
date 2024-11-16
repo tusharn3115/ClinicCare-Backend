@@ -18,7 +18,7 @@ cloudinary.config({
 import Service from "../models/Services.model.js";
 import moment from "moment-timezone";
 import Patient from "../models/Patient.model.js";
-import { appointmentCompletedTemplate } from "../utils/EmailTemplate/TreatmentCompleteTheme.js";
+import { appointmentCompletedTemplate, appointmentRejectTemplate } from "../utils/EmailTemplate/TreatmentCompleteTheme.js";
 
 const getPublicIdFromUrl = (url) => {
   const urlParts = url.split("/");
@@ -1844,7 +1844,6 @@ export const processAppointmentByAppointmentId = async (req, res) => {
     });
 
     await newTreatment.save();
-    await Appointment.findByIdAndUpdate(appointmentId, { status: "completed" }, { new: true });
 
     const treatment = await PatientTreatment.findById(newTreatment._id)
       .populate("userId", "name email dob bloodGroup mobile profileUrl gender")
@@ -1871,6 +1870,7 @@ export const processAppointmentByAppointmentId = async (req, res) => {
     };
     const emailContent = appointmentCompletedTemplate(fullData);
     await sendEmail(fullData.user.email, "Appointment Completed Successfully- Clinic Care", emailContent);
+    await Appointment.findByIdAndUpdate(appointmentId, { status: "completed" }, { new: true });
 
     res.status(201).json({
       id: newTreatment._id,
@@ -1990,8 +1990,18 @@ export const processRejectAppointmentByAppointmentId = async (req, res) => {
     //     error: refundResponse.data,
     //   });
     // }
+const treatment = await Patient.findOne({ appointmentId })
+      .populate("userId", "name email dob bloodGroup mobile profileUrl gender")
+      .populate("transactionId", "txnId amount platformFee totalAmount paymentMethod methodRes")
+      .populate("appointmentId", "appointmentNumber status appointmentDuration appointmentTime appointmentDate service");
 
-    // If refund is successful, update the appointment status to "completed"
+    const AppData = await Appointment.findById(appointmentId).populate("doctorId", "name specialization signatureUrl").populate("clinicId", "name address lat long fullAddress.postcode");
+
+    let mailData = { treatment, AppData };
+
+
+    const emailContent = appointmentRejectTemplate(mailData);
+    await sendEmail(mailData.treatment.userId.email, "Appointment Rejected- Clinic Care", emailContent);
     await Appointment.findByIdAndUpdate(appointmentId, { status: "rejected" }, { new: true });
 
     // Send the response back with the refund details and appointment update status
@@ -2026,7 +2036,7 @@ export const getAllDetailedAppointmentsApi = asyncHandler(async (req, res) => {
       .populate({
         path: "userId",
         model: User,
-        select: "name dob profileUrl",
+        select: "name dob profileUrl _id",
       })
       .skip(skip)
       .limit(limit)
@@ -2051,6 +2061,7 @@ export const getAllDetailedAppointmentsApi = asyncHandler(async (req, res) => {
           appointmentTime: appointment.appointmentTime,
           userName: appointment.userId?.name,
           userDob: appointment.userId?.dob,
+          userId: appointment.userId?._id,
           userProfileUrl: appointment.userId?.profileUrl,
           treatmentName: appointment.service?.treatmentName || "-",
           diseaseName: patientTreatment?.diseaseName || "-", // Default to "-" if diseaseName is not available
@@ -2071,7 +2082,7 @@ export const getAllDetailedAppointmentsApi = asyncHandler(async (req, res) => {
 
     // Pagination logic
     const totalAppointments = await Appointment.countDocuments({ doctorId });
-    const totalPages = Math.ceil(totalAppointments / limit); // Assuming limit of 10 items per page
+    const totalPages = Math.ceil(totalAppointments / limit);
 
     return res.status(200).json({
       success: true,
