@@ -2287,7 +2287,6 @@ export const viewPatientDetailsByIdApi = asyncHandler(async (req, res) => {
 
     // Fetch the patient's appointments
     const appointments = await Appointment.find({ userId: patient.userId._id })
-      .limit(limit + 1) // Fetch one extra record
       .populate("serviceId", "treatmentName specialty")
       .populate("doctorId", "name specialization")
       .exec();
@@ -2321,7 +2320,7 @@ export const viewPatientDetailsByIdApi = asyncHandler(async (req, res) => {
       (appointment) => appointment.status === "completed"
     );
 
-    // Check if there are more than the limit number of completed appointments
+    // Determine if we have more than the limit number of completed appointments
     const hasMore = completedAppointments.length > limit;
 
     // Apply the limit to the completed appointments
