@@ -2292,12 +2292,6 @@ export const viewPatientDetailsByIdApi = asyncHandler(async (req, res) => {
       .populate("doctorId", "name specialization")
       .exec();
 
-    const hasMore = appointments.length > limit;
-
-    if (hasMore) {
-      appointments.pop(); // Remove the extra record
-    }
-
     // Sort appointments by appointmentDate, then by time (PM first, then AM)
     const sortedAppointments = appointments
       .map((appointment) => {
@@ -2327,9 +2321,15 @@ export const viewPatientDetailsByIdApi = asyncHandler(async (req, res) => {
       (appointment) => appointment.status === "completed"
     );
 
+    // Check if there are more than the limit number of completed appointments
+    const hasMore = completedAppointments.length > limit;
+
+    // Apply the limit to the completed appointments
+    const limitedCompletedAppointments = completedAppointments.slice(0, limit);
+
     // Fetch the medical history, including the patientTreatmentId and appointmentId
     const medicalHistory = await Promise.all(
-      completedAppointments.map(async (appointment) => {
+      limitedCompletedAppointments.map(async (appointment) => {
         let treatmentNameOrDisease = appointment.serviceId.treatmentName;
         let patientTreatmentId = null; // Initialize with null
 
@@ -2360,7 +2360,7 @@ export const viewPatientDetailsByIdApi = asyncHandler(async (req, res) => {
         transactionId: patient.transactionId,
         appointmentId: patient.appointmentId,
         medicalHistory, // Only completed appointments are included
-        hasMore,
+        hasMore, // Reflects if there are more completed appointments
       },
     });
   } catch (error) {
@@ -2368,6 +2368,7 @@ export const viewPatientDetailsByIdApi = asyncHandler(async (req, res) => {
     return res.status(500).json({ status: false, message: "Patient server error" });
   }
 });
+
 
 
 export const viewAppointmentApiByLowIdApi = asyncHandler(async (req, res) => {
