@@ -3,7 +3,7 @@ import Appointment from "../models/Appointment.model.js";
 import Doctor from "../models/Doctor.model.js";
 import Service from "../models/Services.model.js";
 import Transaction from "../models/Transaction.model.js";
-import Clinic from "../models/Clinic.model.js";
+import PatientTreatment from "../models/PatientTreatment.model.js";
 import User from "../models/User.model.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { v2 as cloudinary } from "cloudinary";
@@ -577,3 +577,88 @@ export const downloadAppointmentPdfDataApi = asyncHandler(async (req, res) => {
     return res.status(500).json({ message: "Internal Server Error", error });
   }
 });
+
+// API to get treatment details by appointment ID
+export const downloadReportPdfDataApi = asyncHandler(async (req, res) => {
+  try {
+    const appointmentId = req.params.appointmentId;
+
+    // Fetch treatment data from the database and populate the references
+    const treatment = await PatientTreatment.findOne({ appointmentId: appointmentId })
+      .populate("doctorId")
+      .populate("userId")
+      .populate("serviceId")
+      .populate("clinicId")
+      .populate("transactionId")
+      .populate("appointmentId"); // Ensure appointmentId is populated as well
+
+    if (!treatment) {
+      return res.status(404).json({ error: "Treatment record not found" });
+    }
+
+    // Prepare the data in the required format
+    const treatmentDetails = {
+      user: {
+        name: treatment.userId.name,
+        dob: treatment.userId.dob,
+        gender: treatment.userId.gender,
+        email: treatment.userId.email,
+        mobile: treatment.userId.mobile,
+      },
+      doctor: {
+        name: treatment.doctorId.name,
+        specialization: treatment.doctorId.specialization,
+        signatureUrl: treatment.doctorId.signatureUrl || null, // Optional
+      },
+      clinic: {
+        name: treatment.clinicId.name,
+        address: treatment.clinicId.address,
+        pincode: treatment.clinicId.postcode,
+      },
+      appointment: {
+        appointmentNumber: treatment.appointmentId?.appointmentNumber || "N/A", // Ensure optional chaining to avoid errors
+        appointmentDate: treatment.appointmentId?.appointmentDate || "N/A",
+        appointmentTime: treatment.appointmentId?.appointmentTime || "N/A",
+        service: {
+          treatmentName: treatment.serviceId.treatmentName,
+          specialty: treatment.serviceId.specialty,
+        },
+      },
+      transactionDetails: {
+        txnId: treatment.transactionId?.txnId || "N/A", // Optional chaining for safe access
+        amount: treatment.transactionId?.amount || 0, // Assuming amount is in cents
+        platformFee: treatment.transactionId?.platformFee || 0, // Assuming platform fee is in cents
+        totalAmount: treatment.transactionId?.totalAmount || 0, // Assuming totalAmount is in cents
+        methodRes: {
+          data: {
+            responseCode: treatment.transactionId?.methodRes?.data?.responseCode || "N/A",
+            paymentInstrument: treatment.transactionId?.methodRes?.data?.paymentInstrument || "N/A",
+            pgTransactionId: treatment.transactionId?.methodRes?.data?.pgTransactionId || "N/A",
+            bankTransactionId: treatment.transactionId?.methodRes?.data?.bankTransactionId || "N/A",
+            arn: treatment.transactionId?.methodRes?.data?.arn || "N/A",
+          },
+        },
+      },
+      treatmentDetails: {
+        diseaseName: treatment.diseaseName,
+        symptoms: treatment.symptoms,
+        followUpDate: treatment.followUpDate,
+        notes: treatment.notes || "None",
+        medications: treatment.medications?.map((med) => ({
+          name: med.name,
+          dose: med.dose,
+          routine: med.routine,
+          duration: med.duration,
+        })) || [],
+        testPrescribed: treatment.testPrescribed || [],
+      },
+    };
+
+    // Send the data as a response
+    res.json({ status: true, data: treatmentDetails });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Internal Server Error" });
+  }
+});
+

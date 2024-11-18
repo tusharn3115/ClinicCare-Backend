@@ -10,6 +10,7 @@ import {
   getServicesByDoctorIdApi,
   getTodayAppointmentsActiveUserApi,
   updateMeUserByIdApi,
+  downloadReportPdfDataApi,
   downloadAppointmentPdfDataApi,
   uploadUserProfileImageApi,
   userRegisterApi,
@@ -97,5 +98,6 @@ router.route("/update-my-password").patch(
 // user
 router.get("/get-my-today-appointment", UserVerifyMiddleware, getTodayAppointmentsActiveUserApi);
 router.get("/get-my-appointment-pdf/:appointmentId", UserVerifyMiddleware, downloadAppointmentPdfDataApi);
+router.get("/get-my-report-pdf/:appointmentId", UserVerifyMiddleware, downloadReportPdfDataApi);
 
 export default router;
