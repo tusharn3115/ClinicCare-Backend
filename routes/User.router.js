@@ -7,12 +7,15 @@ import {
   getActiveUserDetailApi,
   getPlatformFeeApi,
   getServiceByIdApi,
+  getAllAppointmentsActiveUserApi,
   getServicesByDoctorIdApi,
+  viewAppointmentUserApiByIdApi,
   getTodayAppointmentsActiveUserApi,
   updateMeUserByIdApi,
   downloadReportPdfDataApi,
   downloadAppointmentPdfDataApi,
   uploadUserProfileImageApi,
+  rejectedAppointmentUserByIdApi,
   userRegisterApi,
   verifyUserEmailApi,
 } from "../controllers/User.controller.js";
@@ -99,5 +102,8 @@ router.route("/update-my-password").patch(
 router.get("/get-my-today-appointment", UserVerifyMiddleware, getTodayAppointmentsActiveUserApi);
 router.get("/get-my-appointment-pdf/:appointmentId", UserVerifyMiddleware, downloadAppointmentPdfDataApi);
 router.get("/get-my-report-pdf/:appointmentId", UserVerifyMiddleware, downloadReportPdfDataApi);
+router.get("/get-my-all-appointment", UserVerifyMiddleware, getAllAppointmentsActiveUserApi);
+router.get("/get-my-rejected-appointment/:appointmentId", UserVerifyMiddleware, rejectedAppointmentUserByIdApi);
+router.get("/get-my-completed-appointment/:patientTreatmentId", UserVerifyMiddleware, viewAppointmentUserApiByIdApi);
 
 export default router;
