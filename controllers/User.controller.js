@@ -1,6 +1,9 @@
 import Admin from "../models/Admin.model.js";
+import Appointment from "../models/Appointment.model.js";
 import Doctor from "../models/Doctor.model.js";
 import Service from "../models/Services.model.js";
+import Transaction from "../models/Transaction.model.js";
+import Clinic from "../models/Clinic.model.js";
 import User from "../models/User.model.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { v2 as cloudinary } from "cloudinary";
@@ -8,7 +11,7 @@ import { sendEmail } from "../utils/SendEmail.js";
 import { userVerificationTemplate } from "../utils/EmailTemplate/OtpTemplateTheme.js";
 import jwt from "jsonwebtoken";
 import { uploadOnCloudinary } from "../utils/Cloudinary.js";
-
+import moment from "moment-timezone";
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
   api_key: process.env.CLOUDINARY_API_KEY,
@@ -447,5 +450,130 @@ export const changeUserActivePasswordApi = asyncHandler(async (req, res) => {
       message: "Error in uploading changing password : ",
       error: error.message,
     });
+  }
+});
+
+// Appointment Apis
+
+export const getTodayAppointmentsActiveUserApi = asyncHandler(async (req, res) => {
+  try {
+    const userId = req.user._id;
+    const currentDate = moment().tz("Asia/Kolkata");
+    const todayDateString = currentDate.format("YYYY-MM-DD");
+
+    const appointments = await Appointment.find({
+      userId,
+      appointmentDate: todayDateString,
+    })
+      .populate("doctorId", "name profileUrl")
+      .populate("clinicId", "_id")
+      .exec();
+    if (!appointments.length) {
+      return res.status(200).json({
+        status: true,
+        appointments: [],
+      });
+    }
+
+    const appointmentIds = appointments.map((appointment) => appointment._id);
+
+    const transactions = await Transaction.find({
+      appointmentId: { $in: appointmentIds },
+    }).select("txnId appointmentId");
+
+    const transactionMap = new Map();
+    transactions.forEach((txn) => {
+      transactionMap.set(txn.appointmentId.toString(), txn.txnId);
+    });
+
+    const todayAppointments = appointments.map((appointment) => ({
+      appointmentId: appointment._id,
+      appointmentNumber: appointment.appointmentNumber,
+      appointmentStatus: appointment.status,
+      doctor: {
+        name: appointment.doctorId.name,
+        profileUrl: appointment.doctorId.profileUrl,
+      },
+      appointmentDate: appointment.appointmentDate,
+      appointmentTime: appointment.appointmentTime,
+      txnId: transactionMap.get(appointment._id.toString()) || null,
+      clinicId: appointment.clinicId._id,
+    }));
+
+    // Return success response
+    return res.status(200).json({
+      status: true,
+      appointments: todayAppointments,
+    });
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ status: false, message: "Internal server error" });
+  }
+});
+
+export const downloadAppointmentPdfDataApi = asyncHandler(async (req, res) => {
+  const { appointmentId } = req.params;
+
+  try {
+    const appointment = await Appointment.findById(appointmentId)
+      .populate("userId", "name dob gender email mobile")
+      .populate("doctorId", "name specialization signatureUrl")
+      .populate("clinicId", "name fullAddress postcode lat long address contactNumber")
+      .exec();
+
+    if (!appointment) {
+      return res.status(404).json({ message: "Appointment not found" });
+    }
+
+    const transaction = await Transaction.findOne({ appointmentId: appointment._id });
+
+    if (!transaction) {
+      return res.status(404).json({ message: "Transaction not found" });
+    }
+
+    const response = {
+      appointmentDetails: {
+        appointmentNumber: appointment.appointmentNumber,
+        date: appointment.appointmentDate,
+        time: appointment.appointmentTime,
+        service: {
+          treatmentName: appointment.service.treatmentName,
+          specialty: appointment.service.specialty,
+        },
+      },
+      patientDetails: {
+        name: appointment.userId.name,
+        dob: appointment.userId.dob,
+        gender: appointment.userId.gender,
+        email: appointment.userId.email,
+        mobile: appointment.userId.mobile,
+      },
+      transactionDetails: {
+        txnId: transaction.txnId,
+        totalAmount: transaction.totalAmount,
+        platformFee: transaction.platformFee,
+        amount: transaction.amount,
+        responseCode: transaction.methodRes?.data?.responseCode || null,
+      },
+      doctorDetails: {
+        name: appointment.doctorId.name,
+        specialization: appointment.doctorId.specialization,
+        signatureUrl: appointment.doctorId.signatureUrl,
+      },
+      clinicDetails: {
+        name: appointment.clinicId.name,
+        fullAddress: appointment.clinicId.fullAddress,
+        postcode: appointment.clinicId.postcode,
+        lat: appointment.clinicId.lat,
+        long: appointment.clinicId.long,
+        address: appointment.clinicId.address,
+        contactNumber: appointment.clinicId.contactNumber,
+      },
+    };
+
+    return res.status(200).json({ success: true, data: response });
+  } catch (error) {
+    console.error("Error fetching appointment details:", error);
+    return res.status(500).json({ message: "Internal Server Error", error });
   }
 });

@@ -8,7 +8,9 @@ import {
   getPlatformFeeApi,
   getServiceByIdApi,
   getServicesByDoctorIdApi,
+  getTodayAppointmentsActiveUserApi,
   updateMeUserByIdApi,
+  downloadAppointmentPdfDataApi,
   uploadUserProfileImageApi,
   userRegisterApi,
   verifyUserEmailApi,
@@ -90,4 +92,10 @@ router.route("/update-my-password").patch(
   UserVerifyMiddleware,
   changeUserActivePasswordApi
 );
+
+// Appointment Apis
+// user
+router.get("/get-my-today-appointment", UserVerifyMiddleware, getTodayAppointmentsActiveUserApi);
+router.get("/get-my-appointment-pdf/:appointmentId", UserVerifyMiddleware, downloadAppointmentPdfDataApi);
+
 export default router;
