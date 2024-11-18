@@ -2301,7 +2301,6 @@ export const viewPatientDetailsByIdApi = asyncHandler(async (req, res) => {
     // Sort appointments by appointmentDate, then by time (PM first, then AM)
     const sortedAppointments = appointments
       .map((appointment) => {
-        // Parse the AM/PM part and the hour for sorting
         const [hour, minutePart] = appointment.appointmentTime.split(":");
         const [minute, period] = minutePart.split(" ");
         const hour24 = period === "pm" ? (parseInt(hour) % 12) + 12 : parseInt(hour) % 12;
@@ -2314,11 +2313,8 @@ export const viewPatientDetailsByIdApi = asyncHandler(async (req, res) => {
         };
       })
       .sort((a, b) => {
-        // First sort by appointmentDate
         if (a.appointmentDate === b.appointmentDate) {
-          // If same date, sort by AM/PM first (PM before AM)
           if (a.period === b.period) {
-            // If same period, sort by appointment time (in minutes)
             return a.appointmentTimeInMinutes - b.appointmentTimeInMinutes;
           }
           return a.period === "pm" ? -1 : 1; // PM comes before AM
@@ -2326,19 +2322,22 @@ export const viewPatientDetailsByIdApi = asyncHandler(async (req, res) => {
         return new Date(b.appointmentDate) - new Date(a.appointmentDate); // Sort by appointment date
       });
 
+    // Filter appointments to only include completed ones
+    const completedAppointments = sortedAppointments.filter(
+      (appointment) => appointment.status === "completed"
+    );
+
     // Fetch the medical history, including the patientTreatmentId and appointmentId
     const medicalHistory = await Promise.all(
-      sortedAppointments.map(async (appointment) => {
+      completedAppointments.map(async (appointment) => {
         let treatmentNameOrDisease = appointment.serviceId.treatmentName;
         let patientTreatmentId = null; // Initialize with null
 
-        if (appointment.status === "completed" || appointment.status === "rejected") {
-          const patientTreatment = await PatientTreatment.findOne({ appointmentId: appointment._id });
+        const patientTreatment = await PatientTreatment.findOne({ appointmentId: appointment._id });
 
-          if (patientTreatment) {
-            treatmentNameOrDisease = patientTreatment.diseaseName || appointment.serviceId.treatmentName;
-            patientTreatmentId = patientTreatment._id; // Include patientTreatmentId
-          }
+        if (patientTreatment) {
+          treatmentNameOrDisease = patientTreatment.diseaseName || appointment.serviceId.treatmentName;
+          patientTreatmentId = patientTreatment._id; // Include patientTreatmentId
         }
 
         // Return the appointment details along with treatment data
@@ -2360,7 +2359,7 @@ export const viewPatientDetailsByIdApi = asyncHandler(async (req, res) => {
         userId: patient.userId,
         transactionId: patient.transactionId,
         appointmentId: patient.appointmentId,
-        medicalHistory,
+        medicalHistory, // Only completed appointments are included
         hasMore,
       },
     });
@@ -2369,6 +2368,7 @@ export const viewPatientDetailsByIdApi = asyncHandler(async (req, res) => {
     return res.status(500).json({ status: false, message: "Patient server error" });
   }
 });
+
 
 export const viewAppointmentApiByLowIdApi = asyncHandler(async (req, res) => {
   const { patientTreatmentId } = req.params;
@@ -2412,12 +2412,14 @@ export const viewAppointmentApiByLowIdApi = asyncHandler(async (req, res) => {
         service: treatment.appointmentId.service, // Include appointment service details
       },
       clinic: {
+        id: treatment.clinicId._id, // Include clinicId
         name: treatment.clinicId.name,
         address: treatment.clinicId.address,
         lat: treatment.clinicId.lat,
         long: treatment.clinicId.long, // Include latitude and longitude
       },
       doctor: {
+        id: treatment.doctorId._id, // Include doctorId
         name: treatment.doctorId.name,
         degree: treatment.doctorId.degree,
         specialization: treatment.doctorId.specialization,
@@ -2428,6 +2430,7 @@ export const viewAppointmentApiByLowIdApi = asyncHandler(async (req, res) => {
     res.status(500).json({ message: "Internal server error" });
   }
 });
+
 
 // rejected Appointment
 export const rejectedAppointmentByIdApi = asyncHandler(async (req, res) => {
