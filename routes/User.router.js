@@ -18,6 +18,7 @@ import {
   rejectedAppointmentUserByIdApi,
   userRegisterApi,
   verifyUserEmailApi,
+  searchMyAllAppointmentUserApi,
 } from "../controllers/User.controller.js";
 import { UserVerifyMiddleware } from "../middlewares/UserVerify.middleware.js";
 
@@ -105,5 +106,6 @@ router.get("/get-my-report-pdf/:appointmentId", UserVerifyMiddleware, downloadRe
 router.get("/get-my-all-appointment", UserVerifyMiddleware, getAllAppointmentsActiveUserApi);
 router.get("/get-my-rejected-appointment/:appointmentId", UserVerifyMiddleware, rejectedAppointmentUserByIdApi);
 router.get("/get-my-completed-appointment/:patientTreatmentId", UserVerifyMiddleware, viewAppointmentUserApiByIdApi);
+router.get("/search-my-all-appointment", UserVerifyMiddleware, searchMyAllAppointmentUserApi);
 
 export default router;

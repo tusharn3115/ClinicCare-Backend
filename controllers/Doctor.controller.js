@@ -2741,3 +2741,6 @@ export const getTransactionByIdApi = asyncHandler(async (req, res) => {
     });
   }
 });
+
+
+// search appointment name

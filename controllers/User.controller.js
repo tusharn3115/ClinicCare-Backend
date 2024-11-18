@@ -894,3 +894,79 @@ export const viewAppointmentUserApiByIdApi = asyncHandler(async (req, res) => {
   }
 });
 // search
+export const searchMyAllAppointmentUserApi = asyncHandler(async (req, res) => {
+  const activeUserId = req.user._id; // The logged-in user's ID
+  const { appointmentDate, appointmentNumber, txnId, status } = req.query;
+
+  try {
+    // Base search criteria to match the logged-in user for appointment search
+    const searchCriteria = { userId: activeUserId };
+
+    // Adding filters based on query parameters
+    if (appointmentDate) searchCriteria["appointmentDate"] = appointmentDate;
+    if (appointmentNumber) searchCriteria["appointmentNumber"] = parseInt(appointmentNumber);
+    if (status) searchCriteria["status"] = status; // Add status filter
+
+    // If txnId is provided, filter transactions to get matching appointmentIds
+    let filteredAppointmentIds = null;
+    if (txnId) {
+      const matchingTransactions = await Transaction.find({ txnId }); // Find transactions with txnId
+      if (matchingTransactions.length === 0) {
+        return res.status(200).json({ status: true, data: [], message: "No appointments found for the given txnId" });
+      }
+      filteredAppointmentIds = matchingTransactions.map((txn) => txn.appointmentId.toString());
+    }
+
+    // If txnId filter is applied, add to search criteria
+    if (filteredAppointmentIds) {
+      searchCriteria["_id"] = { $in: filteredAppointmentIds }; // Filter appointments by their IDs
+    }
+
+    // Fetch matching appointments
+    const appointments = await Appointment.find(searchCriteria)
+      .populate("clinicId", "_id name address") // Populate clinic details
+      .populate("doctorId", "_id name profileUrl") // Populate doctor details
+      .populate("serviceId", "treatmentName"); // Optional: Populate service details
+
+    if (!appointments || appointments.length === 0) {
+      return res.status(200).json({ status: true, data: [], message: "No appointments found for the given txnId" });
+
+    }
+
+    // Create a map for txnId lookup
+    const transactionIds = appointments.map((a) => a._id.toString());
+
+
+    const transactions = await Transaction.find({ appointmentId: { $in: transactionIds } });
+    const transactionMap = new Map(transactions.map((txn) => [txn.appointmentId.toString(), txn.txnId]));
+
+    // Create a map for PatientTreatment lookup
+    const treatments = await PatientTreatment.find({
+      appointmentId: { $in: appointments.map((a) => a._id) },
+    });
+    const treatmentMap = new Map(treatments.map((treatment) => [treatment.appointmentId.toString(), treatment._id]));
+
+    // Format the response data
+    const responseData = appointments.map((appointment) => ({
+      appointmentId: appointment._id,
+      appointmentNumber: appointment.appointmentNumber,
+      appointmentStatus: appointment.status,
+      doctor: {
+        doctorId: appointment.doctorId._id,
+        name: appointment.doctorId.name,
+        profileUrl: appointment.doctorId.profileUrl,
+      },
+      appointmentDate: appointment.appointmentDate,
+      appointmentTime: appointment.appointmentTime,
+      txnId: transactionMap.get(appointment._id.toString()) || null,
+      clinicId: appointment.clinicId._id,
+      patientTreatmentId: treatmentMap.get(appointment._id.toString()) || null, // Add patientTreatmentId
+    }));
+
+    // Return the response
+    return res.json({ status: true, data: responseData });
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ status: false, message: "Internal server error" });
+  }
+});
