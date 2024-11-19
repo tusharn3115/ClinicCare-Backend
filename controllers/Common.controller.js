@@ -396,6 +396,15 @@ export const searchOurDoctorApi = asyncHandler(async (req, res) => {
       .limit(search ? 0 : 20) // Limit to 20 records if no search term is provided
       .exec();
 
+    // Fetch ratings for each doctor and calculate the average rating
+    const ratings = await Rating.aggregate([{ $group: { _id: "$doctorId", avgRating: { $avg: "$rating" } } }]);
+
+    // Convert ratings array to a map for easier access by doctorId
+    const ratingMap = ratings.reduce((map, rating) => {
+      map[rating._id.toString()] = rating.avgRating;
+      return map;
+    }, {});
+
     // A set to track unique doctors by their _id
     const seenDoctors = new Set();
     const filteredServices = [];
@@ -431,7 +440,14 @@ export const searchOurDoctorApi = asyncHandler(async (req, res) => {
           if (!seenDoctors.has(doctor._id)) {
             // Add the doctor _id to the seen set and add the service to the results
             seenDoctors.add(doctor._id);
-            filteredServices.push(service);
+
+            // Add average rating (or default to 5 if not found)
+            const avgRating = ratingMap[doctor._id.toString()] || 5;
+
+            filteredServices.push({
+              ...service.toObject(), // Convert Mongoose document to plain object
+              avgRating, // Add the calculated average rating to the service object
+            });
           }
         }
       });
@@ -464,6 +480,7 @@ export const searchOurDoctorApi = asyncHandler(async (req, res) => {
             specialization: service.doctorId.specialization,
             profileUrl: service.doctorId.profileUrl,
           },
+          avgRating: ratingMap[service.doctorId._id.toString()] || 5, // Include average rating
         })),
       });
     }
@@ -503,6 +520,7 @@ export const searchOurDoctorApi = asyncHandler(async (req, res) => {
           specialization: service.doctorId.specialization,
           profileUrl: service.doctorId.profileUrl,
         },
+        avgRating: service.avgRating, // Include average rating
       })),
     });
   } catch (error) {
@@ -540,6 +558,25 @@ export const getRandomOurDoctorApi = asyncHandler(async (req, res) => {
         $unwind: "$doctorId", // Unwind to work with individual doctor data
       },
       {
+        $lookup: {
+          from: "ratings", // Assuming the collection name for ratings is "ratings"
+          localField: "doctorId._id", // Reference to doctorId field in Doctor
+          foreignField: "doctorId", // Reference to doctorId field in Ratings collection
+          as: "ratings", // Alias for the ratings data
+        },
+      },
+      {
+        $addFields: {
+          avgRating: {
+            $cond: {
+              if: { $eq: [{ $size: "$ratings" }, 0] }, // Check if there are no ratings
+              then: 5, // Default rating is 5
+              else: { $avg: "$ratings.rating" }, // Calculate the average rating
+            },
+          },
+        },
+      },
+      {
         $group: {
           _id: "$doctorId._id", // Group by unique doctorId
           treatmentName: { $first: "$treatmentName" },
@@ -547,6 +584,7 @@ export const getRandomOurDoctorApi = asyncHandler(async (req, res) => {
           clinicInfo: { $first: "$clinicId" }, // Take the first occurrence of the clinic data
           doctorInfo: { $first: "$doctorId" }, // Take the first occurrence of the doctor data
           serviceId: { $first: "$_id" }, // Include the serviceId from the Service collection
+          avgRating: { $first: "$avgRating" }, // Include the calculated average rating
         },
       },
       {
@@ -566,6 +604,7 @@ export const getRandomOurDoctorApi = asyncHandler(async (req, res) => {
           "doctorInfo.profileUrl": 1,
           "doctorInfo.highlights": 1,
           "doctorInfo.hobbies": 1,
+          avgRating: 1, // Include average rating
         },
       },
     ]);
@@ -793,6 +832,14 @@ export const getUniqueCitiesApi = asyncHandler(async (req, res) => {
       },
       { $unwind: "$clinic" }, // Flatten the clinic array to get single clinic data
       {
+        $lookup: {
+          from: "ratings", // Lookup ratings collection to get average rating
+          localField: "_id", // Match doctor _id with rating doctorId
+          foreignField: "doctorId", // In the Rating collection, doctorId refers to _id
+          as: "ratings", // Store ratings in an array
+        },
+      },
+      {
         $project: {
           _id: 1,
           name: 1, // Keep the original 'name' field
@@ -806,6 +853,12 @@ export const getUniqueCitiesApi = asyncHandler(async (req, res) => {
             treatmentName: 1,
             specialty: 1, // Include services and specialty
             serviceId: { $arrayElemAt: ["$services._id", 0] }, // Get the first serviceId from the services array
+          },
+          avgRating: {
+            $ifNull: [
+              { $avg: "$ratings.rating" }, // Calculate average rating
+              5, // Default to 5 if no ratings found
+            ],
           },
         },
       },
@@ -851,6 +904,7 @@ export const getUniqueCitiesApi = asyncHandler(async (req, res) => {
           treatmentName: doctor.services.length > 0 ? doctor.services[0].treatmentName : "N/A",
           specialty: doctor.services.length > 0 ? doctor.services[0].specialty : "N/A",
           serviceId: doctor.services.length > 0 ? doctor.services[0].serviceId : "N/A", // Return only first serviceId
+          avgRating: doctor.avgRating, // Include average rating here
         });
       }
     });
@@ -921,11 +975,20 @@ export const getTreatmentNamesByCityApi = asyncHandler(async (req, res) => {
     const doctors = [];
 
     // Get the list of doctors associated with each treatment, ensuring no duplicates
-    treatments.forEach((treatment) => {
-      treatment.services.forEach((service) => {
-        service.doctorInfo.forEach((doctor) => {
+    for (const treatment of treatments) {
+      for (const service of treatment.services) {
+        for (const doctor of service.doctorInfo) {
           if (!uniqueDoctorsSet.has(doctor._id.toString())) {
             uniqueDoctorsSet.add(doctor._id.toString()); // Add doctor ID to the set
+
+            // Lookup ratings and calculate average rating
+            const ratings = await Rating.aggregate([
+              { $match: { doctorId: doctor._id } }, // Match ratings for the doctor
+              { $group: { _id: "$doctorId", avgRating: { $avg: "$rating" } } }, // Calculate average rating
+            ]);
+
+            const avgRating = ratings.length > 0 ? ratings[0].avgRating : 5; // Default to 5 if no ratings
+
             doctors.push({
               doctorId: doctor._id, // Doctor's ID
               doctorName: doctor.name, // Doctor's name
@@ -944,11 +1007,12 @@ export const getTreatmentNamesByCityApi = asyncHandler(async (req, res) => {
               treatmentName: service.treatmentName, // Treatment name from Service
               specialty: service.specialty, // Specialty from Service
               serviceId: service._id, // Service ID from Service collection
+              avgRating: avgRating, // Include the avgRating
             });
           }
-        });
-      });
-    });
+        }
+      }
+    }
 
     return res.status(200).json({
       success: true,
@@ -1012,11 +1076,20 @@ export const getSpecialtiesByTreatmentApi = asyncHandler(async (req, res) => {
     const doctors = [];
 
     // Get the list of doctors associated with each specialty, ensuring no duplicates
-    specialties.forEach((specialty) => {
-      specialty.services.forEach((service) => {
-        service.doctorInfo.forEach((doctor) => {
+    for (const specialty of specialties) {
+      for (const service of specialty.services) {
+        for (const doctor of service.doctorInfo) {
           if (!uniqueDoctorsSet.has(doctor._id.toString())) {
             uniqueDoctorsSet.add(doctor._id.toString()); // Add doctor ID to the set
+
+            // Lookup ratings and calculate average rating
+            const ratings = await Rating.aggregate([
+              { $match: { doctorId: doctor._id } }, // Match ratings for the doctor
+              { $group: { _id: "$doctorId", avgRating: { $avg: "$rating" } } }, // Calculate average rating
+            ]);
+
+            const avgRating = ratings.length > 0 ? ratings[0].avgRating : 5; // Default to 5 if no ratings
+
             doctors.push({
               doctorId: doctor._id, // Doctor's ID
               doctorName: doctor.name, // Doctor's name
@@ -1035,11 +1108,12 @@ export const getSpecialtiesByTreatmentApi = asyncHandler(async (req, res) => {
               treatmentName: service.treatmentName, // Treatment name from Service
               specialty: service.specialty, // Specialty from Service
               serviceId: service._id, // Service ID from Service collection
+              avgRating: avgRating, // Include the avgRating
             });
           }
-        });
-      });
-    });
+        }
+      }
+    }
 
     // Extract specialties in sorted order
     const specialtyNames = specialties.map((specialty) => specialty._id);
@@ -1113,26 +1187,45 @@ export const getDoctorsByCityTreatmentAndSpecialtyApi = asyncHandler(async (req,
       });
     }
 
-    // Extract doctor details from the aggregation results
-    const doctors = doctorsList.map((doctor) => ({
-      doctorId: doctor._id,
-      doctorName: doctor.doctorDetails[0]?.name || "Unknown Doctor", // Doctor's name
-      highlights: doctor.doctorDetails[0]?.highlights || "No highlights", // Doctor's highlights
-      hobbies: doctor.doctorDetails[0]?.hobbies || "No hobbies listed", // Doctor's hobbies
-      specialization: doctor.doctorDetails[0]?.specialization || "No specialization", // Doctor's specialization
-      clinic: {
-        name: doctor.clinicDetails[0]?.name || "Unknown Clinic", // Clinic name
-        state: doctor.clinicDetails[0]?.state || "Unknown State", // Clinic state
-        city: doctor.clinicDetails[0]?.city || "Unknown City", // Clinic city
-        country: doctor.clinicDetails[0]?.country || "Unknown Country", // Clinic country
-        address: doctor.clinicDetails[0]?.address || "Unknown Address", // Clinic address
-      },
-      experience: doctor.doctorDetails[0]?.experience || "No experience listed", // Doctor's experience
-      profileUrl: doctor.doctorDetails[0]?.profileUrl || "No profile URL", // Doctor's profile URL
-      treatmentName: doctor.treatmentName, // Treatment name
-      specialty: doctor.specialty, // Specialty
-      serviceId: doctor.serviceId, // Service ID from the Service collection
-    }));
+    // Set to track unique doctor IDs and avoid duplicate doctors
+    const uniqueDoctorsSet = new Set();
+    const doctors = [];
+
+    // Get the list of doctors associated with each specialty, ensuring no duplicates
+    for (const doctor of doctorsList) {
+      if (!uniqueDoctorsSet.has(doctor._id.toString())) {
+        uniqueDoctorsSet.add(doctor._id.toString());
+
+        // Lookup ratings and calculate average rating
+        const ratings = await Rating.aggregate([
+          { $match: { doctorId: doctor._id } }, // Match ratings for the doctor
+          { $group: { _id: "$doctorId", avgRating: { $avg: "$rating" } } }, // Calculate average rating
+        ]);
+
+        const avgRating = ratings.length > 0 ? ratings[0].avgRating : 5; // Default to 5 if no ratings
+
+        doctors.push({
+          doctorId: doctor._id, // Doctor's ID
+          doctorName: doctor.doctorDetails[0]?.name || "Unknown Doctor", // Doctor's name
+          highlights: doctor.doctorDetails[0]?.highlights || "No highlights", // Doctor's highlights
+          hobbies: doctor.doctorDetails[0]?.hobbies || "No hobbies listed", // Doctor's hobbies
+          specialization: doctor.doctorDetails[0]?.specialization || "No specialization", // Doctor's specialization
+          clinic: {
+            name: doctor.clinicDetails[0]?.name || "Unknown Clinic", // Clinic name
+            state: doctor.clinicDetails[0]?.state || "Unknown State", // Clinic state
+            city: doctor.clinicDetails[0]?.city || "Unknown City", // Clinic city
+            country: doctor.clinicDetails[0]?.country || "Unknown Country", // Clinic country
+            address: doctor.clinicDetails[0]?.address || "Unknown Address", // Clinic address
+          },
+          experience: doctor.doctorDetails[0]?.experience || "No experience listed", // Doctor's experience
+          profileUrl: doctor.doctorDetails[0]?.profileUrl || "No profile URL", // Doctor's profile URL
+          treatmentName: doctor.treatmentName, // Treatment name
+          specialty: doctor.specialty, // Specialty
+          serviceId: doctor.serviceId, // Service ID from the Service collection
+          avgRating: avgRating, // Include the avgRating
+        });
+      }
+    }
 
     return res.status(200).json({
       success: true,
@@ -1368,7 +1461,7 @@ export const searchDoctorRatingsAllApi = asyncHandler(async (req, res) => {
       if (search) {
         ratings = await Rating.find({
           doctorId,
-          comment: { $regex: search, $options: "i" }, 
+          comment: { $regex: search, $options: "i" },
         }).populate({
           path: "userId",
           select: "name email profileUrl",
@@ -1377,16 +1470,13 @@ export const searchDoctorRatingsAllApi = asyncHandler(async (req, res) => {
 
       if (!ratings || ratings.length === 0) {
         const user = await User.findOne({
-          $or: [
-            { name: { $regex: search, $options: "i" } }, 
-            { email: { $regex: search, $options: "i" } }, 
-          ],
+          $or: [{ name: { $regex: search, $options: "i" } }, { email: { $regex: search, $options: "i" } }],
         });
 
         if (user) {
           ratings = await Rating.find({
             doctorId,
-            userId: user._id, 
+            userId: user._id,
           }).populate({
             path: "userId",
             select: "name email profileUrl",
