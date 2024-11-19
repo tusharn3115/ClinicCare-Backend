@@ -1413,15 +1413,19 @@ export const getDoctorRatingsAllSortedApi = asyncHandler(async (req, res) => {
   try {
     const sortOrder = sortBy === "oldest" ? 1 : -1; // Default to latest if not 'oldest'
 
-    const ratings = await Rating.find({ doctorId }).sort({ updatedAt: sortOrder }).populate({
-      path: "userId",
-      select: "name profileUrl",
-    });
+    // Fetch total number of ratings for the doctor
+    const totalRatingsCount = await Rating.countDocuments({ doctorId });
 
-    // Limit the number of ratings returned after sorting
-    const limitedRatings = ratings.slice(0, Number(limit));
+    // Fetch the ratings based on the limit and sort order
+    const ratings = await Rating.find({ doctorId })
+      .sort({ updatedAt: sortOrder })
+      .populate({
+        path: "userId",
+        select: "name profileUrl",
+      })
+      .limit(Number(limit));
 
-    const formattedRatings = limitedRatings.map((rating) => ({
+    const formattedRatings = ratings.map((rating) => ({
       userName: rating.userId?.name || "Unknown User",
       profileUrl: rating.userId?.profileUrl || "",
       comment: rating.comment,
@@ -1429,10 +1433,14 @@ export const getDoctorRatingsAllSortedApi = asyncHandler(async (req, res) => {
       date: rating.date,
     }));
 
+    // Check if there are more ratings to fetch
+    const hasMore = totalRatingsCount > Number(limit);
+
     return res.status(200).json({
       status: true,
       message: "Ratings fetched successfully",
       data: formattedRatings,
+      hasMore, // Indicate if more records are available
     });
   } catch (error) {
     console.error(error);

@@ -820,7 +820,7 @@ export const viewAppointmentUserApiByIdApi = asyncHandler(async (req, res) => {
   try {
     const treatment = await PatientTreatment.findById(patientTreatmentId)
       .populate("userId", "name profileUrl email gender dob mobile bloodGroup")
-      .populate("doctorId", "name specialization degree ")
+      .populate("doctorId", "name specialization degree _id")
       .populate("clinicId", "name address lat long fullAddress")
       .populate("appointmentId", "appointmentDate appointmentTime appointmentNumber status service");
 
@@ -848,6 +848,7 @@ export const viewAppointmentUserApiByIdApi = asyncHandler(async (req, res) => {
       },
       doctor: {
         name: treatment.doctorId.name,
+        doctorId: treatment.doctorId._id,
         degree: treatment.doctorId.degree,
         specialization: treatment.doctorId.specialization,
       },
@@ -987,9 +988,8 @@ export const giveRatingUserApi = asyncHandler(async (req, res) => {
         message: "User must have a completed appointment with the doctor before rating",
       });
     }
-
-    // Check if the rating already exists for this user and doctor
-    const existingRating = await Rating.findOne({ userId, doctorId });
+    const doctorName = await Doctor.findById(doctorId).select("name");
+    const existingRating = await Rating.findOne({ userId, doctorId }).populate("doctorId", "name");
 
     const currentDate = moment.tz("Asia/Kolkata").format("Do MMM, YYYY"); // Get current date in Asia/Kolkata timezone
     const currentTimestamp = moment.tz("Asia/Kolkata").toDate(); // Get current timestamp in Asia/Kolkata timezone
@@ -1001,11 +1001,10 @@ export const giveRatingUserApi = asyncHandler(async (req, res) => {
       existingRating.timestamp = currentTimestamp; // Update the timestamp with the correct time zone
       existingRating.date = currentDate; // Update the formatted date with the correct time zone
 
-      const updatedRating = await existingRating.save();
+      await existingRating.save();
       return res.status(200).json({
         status: true,
-        message: "Rating updated successfully",
-        data: updatedRating,
+        message: `We appreciate your feedback for ${doctorName.name}`,
       });
     }
 
@@ -1015,15 +1014,14 @@ export const giveRatingUserApi = asyncHandler(async (req, res) => {
       doctorId,
       rating,
       comment,
-      timestamp: currentTimestamp, // Save the timestamp in the correct time zone
-      date: currentDate, // Save the date in the correct time zone
+      timestamp: currentTimestamp,
+      date: currentDate,
     });
 
-    const savedRating = await newRating.save();
+    await newRating.save();
     return res.status(201).json({
       status: true,
-      message: "Rating created successfully",
-      data: savedRating,
+      message: `We appreciate your feedback for ${doctorName.name}`,
     });
   } catch (error) {
     console.error(error);

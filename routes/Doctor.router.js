@@ -165,7 +165,7 @@ router.route("/service/update-service/:id").post(
     next();
   },
   updateDoctorServiceApi
-);
+);  
 router.route("/service/delete-service/:id").delete(DoctorVerifyMiddleware, deleteMyDoctorServiceApi);
 
 // appointment
