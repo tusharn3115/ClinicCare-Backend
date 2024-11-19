@@ -691,7 +691,7 @@ export const userVerificationTemplate = (name, verificationLink, token) => {
   `;
 };
 
-export const appointmentConfirmationTemplate = (savedAppointment, username, appointmentNumber, clinicData, doctorName, merchantTransactionId) => {
+export const appointmentConfirmationTemplate = (savedAppointment, username, appointmentNumber, clinicData, doctorId, doctorName, merchantTransactionId) => {
   return `
     <!DOCTYPE html>
     <html>
@@ -728,15 +728,15 @@ export const appointmentConfirmationTemplate = (savedAppointment, username, appo
             display: inline-block;
             padding: 12px 24px;
             font-size: 16px;
-            color: #ffffff; /* Text color */
-            background-color: #007bff; /* Button background color */
+            color: #ffffff;
+            background-color: #007bff;
             border-radius: 4px;
-            text-decoration: none; /* Remove underline */
+            text-decoration: none;
             margin-top: 20px;
             transition: background-color 0.3s;
           }
           .button:hover {
-            background-color: #0056b3; /* Darker shade on hover */
+            background-color: #0056b3;
           }
           .footer {
             margin-top: 20px;
@@ -800,12 +800,15 @@ export const appointmentConfirmationTemplate = (savedAppointment, username, appo
           <p>${clinicData.address}</p>
           <p>Click the button below to view the clinic's location on Google Maps:</p>
           <a href="https://www.google.com/maps?q=${clinicData.lat},${clinicData.long}" class="button" target="_blank">View Clinic Location</a>
+          <p>Please don't forget to give your feedback and rate the doctor. Click the link below to rate Dr. ${doctorName}:</p>
+          <a href="https://clinic-care-three.vercel.app/user/doctor-rating/${doctorId}" class="button" target="_blank">Rate Doctor</a>
           <p class="footer">If you did not book this appointment, please ignore this email.</p>
         </div>
       </body>
     </html>
   `;
 };
+
 
 export const transactionFailedTemplate = (AppointmentTemp, username, doctorName, merchantTransactionId) => {
   return `

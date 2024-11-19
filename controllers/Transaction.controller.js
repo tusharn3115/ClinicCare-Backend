@@ -195,7 +195,7 @@ export const verifyPaymentApi = async (req, res) => {
 
       // Fetch clinic details and send email
       const clinicData = await Clinic.findById(clinicId);
-      const emailContent = appointmentConfirmationTemplate(tempAppointment, userData.name, appointmentNumber, clinicData, doctorData.name, merchantTransactionId);
+      const emailContent = appointmentConfirmationTemplate(tempAppointment, userData.name, appointmentNumber, clinicData, doctorData._id, doctorData.name, merchantTransactionId);
       await sendEmail(userData.email, "Appointment Booked - Clinic Care", emailContent);
       // Clean up temporary appointment
       await AppointmentTemp.findByIdAndDelete(appointmentId);
