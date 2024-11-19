@@ -80,7 +80,7 @@ export const appointmentCompletedTemplate = (data) => {
               margin-top: 30px;
               text-align: left;
             }
-                   .thanks-message {
+            .thanks-message {
               margin-top: 40px;
               font-size: 18px;
               color: #2273ce;
@@ -154,7 +154,7 @@ export const appointmentCompletedTemplate = (data) => {
               </tr>
               ${data.treatmentDetails.medications
                 .map(
-                  (med) => `
+                  (med) => `  
                 <tr>
                   <td>${med.name || "N/A"}</td>
                   <td>${med.dose || "N/A"}</td>
@@ -175,7 +175,7 @@ export const appointmentCompletedTemplate = (data) => {
                 testPrescribed.length > 0
                   ? testPrescribed
                       .map(
-                        (test) => `
+                        (test) => `  
                 <tr>
                   <td>${test || "N/A"}</td>
                 </tr>
@@ -198,8 +198,7 @@ export const appointmentCompletedTemplate = (data) => {
               </tr>
               <tr>
                 <th>Amount</th>
-               <td>₹${(data.transactionDetails.amount / 100).toFixed(2) || "0.00"}</td>
-
+                <td>₹${(data.transactionDetails.amount / 100).toFixed(2) || "0.00"}</td>
               </tr>
               <tr>
                 <th>Payment Method</th>
@@ -249,6 +248,8 @@ export const appointmentCompletedTemplate = (data) => {
   
             <div class="thanks-message">
               <p>Thank you for choosing our services. We wish you a speedy recovery!</p>
+              <p>Please don't forget to rate Dr. ${data.doctor.name}. Click the link below to provide your feedback:</p>
+              <a href="https://clinic-care-three.vercel.app/user/doctor-rating/${data.doctorId}" class="button" target="_blank">Rate Doctor</a>
             </div>
           </div>
         </body>

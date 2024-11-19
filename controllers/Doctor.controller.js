@@ -1865,6 +1865,7 @@ export const processAppointmentByAppointmentId = async (req, res) => {
       transactionDetails: treatment.transactionId,
       user: treatment.userId,
       doctor: treatment.doctorId,
+      doctorId: treatment.doctorId._id,
       clinic: treatment.clinicId,
       appointment: treatment.appointmentId,
     };

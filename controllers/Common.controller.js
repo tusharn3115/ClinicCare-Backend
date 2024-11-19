@@ -397,7 +397,9 @@ export const searchOurDoctorApi = asyncHandler(async (req, res) => {
       .exec();
 
     // Fetch ratings for each doctor and calculate the average rating
-    const ratings = await Rating.aggregate([{ $group: { _id: "$doctorId", avgRating: { $avg: "$rating" } } }]);
+    const ratings = await Rating.aggregate([
+      { $group: { _id: "$doctorId", avgRating: { $avg: "$rating" } } },
+    ]);
 
     // Convert ratings array to a map for easier access by doctorId
     const ratingMap = ratings.reduce((map, rating) => {
@@ -533,6 +535,7 @@ export const searchOurDoctorApi = asyncHandler(async (req, res) => {
   }
 });
 
+
 export const getRandomOurDoctorApi = asyncHandler(async (req, res) => {
   try {
     // Fetch 20 random records from the Service collection
@@ -632,6 +635,7 @@ export const getRandomOurDoctorApi = asyncHandler(async (req, res) => {
     });
   }
 });
+
 
 export const getDoctorServicesByIdApi = asyncHandler(async (req, res) => {
   try {
@@ -928,6 +932,7 @@ export const getUniqueCitiesApi = asyncHandler(async (req, res) => {
   }
 });
 
+
 export const getTreatmentNamesByCityApi = asyncHandler(async (req, res) => {
   const { city } = req.params;
 
@@ -1032,6 +1037,7 @@ export const getTreatmentNamesByCityApi = asyncHandler(async (req, res) => {
   }
 });
 
+
 export const getSpecialtiesByTreatmentApi = asyncHandler(async (req, res) => {
   const { city, treatmentName } = req.params;
 
@@ -1135,6 +1141,7 @@ export const getSpecialtiesByTreatmentApi = asyncHandler(async (req, res) => {
     });
   }
 });
+
 
 export const getDoctorsByCityTreatmentAndSpecialtyApi = asyncHandler(async (req, res) => {
   const { city, treatmentName, specialty } = req.params;
@@ -1241,6 +1248,7 @@ export const getDoctorsByCityTreatmentAndSpecialtyApi = asyncHandler(async (req,
     });
   }
 });
+
 
 export const getClinicDetailsByIdApi = asyncHandler(async (req, res) => {
   const { id } = req.params;
@@ -1413,19 +1421,15 @@ export const getDoctorRatingsAllSortedApi = asyncHandler(async (req, res) => {
   try {
     const sortOrder = sortBy === "oldest" ? 1 : -1; // Default to latest if not 'oldest'
 
-    // Fetch total number of ratings for the doctor
-    const totalRatingsCount = await Rating.countDocuments({ doctorId });
+    const ratings = await Rating.find({ doctorId }).sort({ updatedAt: sortOrder }).populate({
+      path: "userId",
+      select: "name profileUrl",
+    });
 
-    // Fetch the ratings based on the limit and sort order
-    const ratings = await Rating.find({ doctorId })
-      .sort({ updatedAt: sortOrder })
-      .populate({
-        path: "userId",
-        select: "name profileUrl",
-      })
-      .limit(Number(limit));
+    // Limit the number of ratings returned after sorting
+    const limitedRatings = ratings.slice(0, Number(limit));
 
-    const formattedRatings = ratings.map((rating) => ({
+    const formattedRatings = limitedRatings.map((rating) => ({
       userName: rating.userId?.name || "Unknown User",
       profileUrl: rating.userId?.profileUrl || "",
       comment: rating.comment,
@@ -1433,14 +1437,10 @@ export const getDoctorRatingsAllSortedApi = asyncHandler(async (req, res) => {
       date: rating.date,
     }));
 
-    // Check if there are more ratings to fetch
-    const hasMore = totalRatingsCount > Number(limit);
-
     return res.status(200).json({
       status: true,
       message: "Ratings fetched successfully",
       data: formattedRatings,
-      hasMore, // Indicate if more records are available
     });
   } catch (error) {
     console.error(error);
@@ -1469,7 +1469,7 @@ export const searchDoctorRatingsAllApi = asyncHandler(async (req, res) => {
       if (search) {
         ratings = await Rating.find({
           doctorId,
-          comment: { $regex: search, $options: "i" },
+          comment: { $regex: search, $options: "i" }, 
         }).populate({
           path: "userId",
           select: "name email profileUrl",
@@ -1478,13 +1478,16 @@ export const searchDoctorRatingsAllApi = asyncHandler(async (req, res) => {
 
       if (!ratings || ratings.length === 0) {
         const user = await User.findOne({
-          $or: [{ name: { $regex: search, $options: "i" } }, { email: { $regex: search, $options: "i" } }],
+          $or: [
+            { name: { $regex: search, $options: "i" } }, 
+            { email: { $regex: search, $options: "i" } }, 
+          ],
         });
 
         if (user) {
           ratings = await Rating.find({
             doctorId,
-            userId: user._id,
+            userId: user._id, 
           }).populate({
             path: "userId",
             select: "name email profileUrl",
