@@ -3,6 +3,8 @@ import { validationResult } from "express-validator";
 import { forgetPasswordRequestOtp, loginOtpVerifyValidation, loginValidation, OtpVerificationValidation } from "../validators/Common.validator.js";
 import {
   getClinicDetailsByIdApi,
+  getDoctorRatingsAllApi,
+  getDoctorRatingsAllSortedApi,
   getDoctorsByCityTreatmentAndSpecialtyApi,
   getDoctorServicesByIdApi,
   getRandomOurDoctorApi,
@@ -13,6 +15,7 @@ import {
   LoginApi,
   requestPasswordResetOtpApi,
   resetPasswordApi,
+  searchDoctorRatingsAllApi,
   searchOurDoctorApi,
   verifyOtpForLoginApi,
 } from "../controllers/Common.controller.js";
@@ -74,4 +77,15 @@ router.route("/get-doctors-by-city-treatment-specialty/:city/:treatmentName/:spe
 
 router.route("/get-clinic-by-id/:id").get(getClinicDetailsByIdApi);
 router.route("/get-platform-stats").get(getTotalPlatformStatsApi);
+
+
+
+
+// rating
+router.route("/get-rating-doctor-all/:doctorId").get(getDoctorRatingsAllApi);
+router.route("/get-rating-doctor-sortBy/:doctorId").get(getDoctorRatingsAllSortedApi);
+router.route("/search-rating-doctor/:doctorId").get(searchDoctorRatingsAllApi);
+
+
+
 export default router;

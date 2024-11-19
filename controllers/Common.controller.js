@@ -12,6 +12,7 @@ import { sendEmail } from "../utils/SendEmail.js";
 import Service from "../models/Services.model.js";
 import mongoose from "mongoose";
 import Patient from "../models/Patient.model.js";
+import Rating from "../models/Rating.model.js";
 export const requestPasswordResetOtpApi = async (req, res) => {
   const { email } = req.body;
 
@@ -617,6 +618,26 @@ export const getDoctorServicesByIdApi = asyncHandler(async (req, res) => {
       },
       { $unwind: "$doctorInfo" },
       {
+        $lookup: {
+          from: "ratings", // Assuming ratings are stored in 'ratings' collection
+          localField: "doctorId",
+          foreignField: "doctorId",
+          as: "doctorRatings",
+        },
+      },
+      {
+        $addFields: {
+          averageRating: {
+            $round: [
+              {
+                $ifNull: [{ $avg: "$doctorRatings.rating" }, 5], // Return 5 if no ratings exist
+              },
+              1, // Round the average rating to 1 decimal place
+            ],
+          },
+        },
+      },
+      {
         $group: {
           _id: "$doctorId",
           services: {
@@ -631,6 +652,7 @@ export const getDoctorServicesByIdApi = asyncHandler(async (req, res) => {
           },
           clinicInfo: { $addToSet: "$clinicInfo" },
           doctorInfo: { $first: "$doctorInfo" },
+          averageRating: { $first: "$averageRating" }, // Include the rounded average rating in the result
         },
       },
       {
@@ -657,6 +679,7 @@ export const getDoctorServicesByIdApi = asyncHandler(async (req, res) => {
           "doctorInfo.profileUrl": 1,
           "doctorInfo.highlights": 1,
           "doctorInfo.hobbies": 1,
+          averageRating: 1, // Include the average rating field in the response
         },
       },
     ]);
@@ -1206,8 +1229,7 @@ export const getClinicDetailsByIdApi = asyncHandler(async (req, res) => {
   }
 });
 
-
-export const getTotalPlatformStatsApi=asyncHandler(async(req,res)=>{
+export const getTotalPlatformStatsApi = asyncHandler(async (req, res) => {
   try {
     // Fetch totals for each entity
     const totalClinics = await Clinic.countDocuments();
@@ -1227,12 +1249,177 @@ export const getTotalPlatformStatsApi=asyncHandler(async(req,res)=>{
       totalTransactions,
       totalUsers,
       totalServices,
-      status:true,
-      message:"all stats fetched"
+      status: true,
+      message: "all stats fetched",
     });
-
   } catch (error) {
     console.error("Error calculating totals:", error);
     return res.status(500).json({ message: "An error occurred while calculating totals" });
   }
-})
+});
+
+// rating
+
+// All rating with hashMore [search]
+export const getDoctorRatingsAllApi = asyncHandler(async (req, res) => {
+  const { doctorId } = req.params;
+  const { limit = 10 } = req.query;
+
+  if (!doctorId) {
+    return res.status(400).json({
+      status: false,
+      message: "doctorId is required",
+    });
+  }
+
+  try {
+    const ratings = await Rating.find({ doctorId })
+      .limit(Number(limit)) // Limit results based on the provided limit
+      .populate({
+        path: "userId",
+        select: "name profileUrl",
+      });
+
+    const formattedRatings = ratings.map((rating) => ({
+      userName: rating.userId?.name || "Unknown User",
+      profileUrl: rating.userId?.profileUrl || "",
+      comment: rating.comment,
+      rating: rating.rating,
+      date: rating.date,
+    }));
+
+    const totalRatings = await Rating.countDocuments({ doctorId });
+    const hasMore = totalRatings > ratings.length;
+
+    return res.status(200).json({
+      status: true,
+      message: "Ratings fetched successfully",
+      data: formattedRatings,
+      hasMore,
+    });
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({
+      status: false,
+      message: "Internal server error",
+    });
+  }
+});
+
+export const getDoctorRatingsAllSortedApi = asyncHandler(async (req, res) => {
+  const { doctorId } = req.params;
+  const { limit = 10, sortBy = "latest" } = req.query;
+
+  if (!doctorId) {
+    return res.status(400).json({
+      status: false,
+      message: "doctorId is required",
+    });
+  }
+
+  try {
+    const sortOrder = sortBy === "oldest" ? 1 : -1; // Default to latest if not 'oldest'
+
+    const ratings = await Rating.find({ doctorId }).sort({ updatedAt: sortOrder }).populate({
+      path: "userId",
+      select: "name profileUrl",
+    });
+
+    // Limit the number of ratings returned after sorting
+    const limitedRatings = ratings.slice(0, Number(limit));
+
+    const formattedRatings = limitedRatings.map((rating) => ({
+      userName: rating.userId?.name || "Unknown User",
+      profileUrl: rating.userId?.profileUrl || "",
+      comment: rating.comment,
+      rating: rating.rating,
+      date: rating.date,
+    }));
+
+    return res.status(200).json({
+      status: true,
+      message: "Ratings fetched successfully",
+      data: formattedRatings,
+    });
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({
+      status: false,
+      message: "Internal server error",
+    });
+  }
+});
+
+export const searchDoctorRatingsAllApi = asyncHandler(async (req, res) => {
+  const { doctorId } = req.params;
+  const { search = "" } = req.query;
+
+  if (!doctorId) {
+    return res.status(400).json({
+      status: false,
+      message: "doctorId is required",
+    });
+  }
+
+  try {
+    let ratings;
+
+    if (search) {
+      if (search) {
+        ratings = await Rating.find({
+          doctorId,
+          comment: { $regex: search, $options: "i" }, 
+        }).populate({
+          path: "userId",
+          select: "name email profileUrl",
+        });
+      }
+
+      if (!ratings || ratings.length === 0) {
+        const user = await User.findOne({
+          $or: [
+            { name: { $regex: search, $options: "i" } }, 
+            { email: { $regex: search, $options: "i" } }, 
+          ],
+        });
+
+        if (user) {
+          ratings = await Rating.find({
+            doctorId,
+            userId: user._id, 
+          }).populate({
+            path: "userId",
+            select: "name email profileUrl",
+          });
+        }
+      }
+    } else {
+      ratings = await Rating.find({ doctorId }).populate({
+        path: "userId",
+        select: "name email profileUrl",
+      });
+    }
+
+    const limitedRatings = ratings.slice(0, 10);
+
+    const formattedRatings = limitedRatings.map((rating) => ({
+      userName: rating.userId?.name || "Unknown User",
+      profileUrl: rating.userId?.profileUrl || "",
+      comment: rating.comment,
+      rating: rating.rating,
+      date: rating.date,
+    }));
+
+    return res.status(200).json({
+      status: true,
+      message: "Ratings fetched successfully",
+      data: formattedRatings,
+    });
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({
+      status: false,
+      message: "Internal server error",
+    });
+  }
+});

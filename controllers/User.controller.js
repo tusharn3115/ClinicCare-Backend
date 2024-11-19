@@ -19,6 +19,7 @@ cloudinary.config({
   api_secret: process.env.CLOUDINARY_API_SECRET,
 });
 import PlatformFee from "../models/PlatformFee.model.js";
+import Rating from "../models/Rating.model.js";
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
   api_key: process.env.CLOUDINARY_API_KEY,
@@ -904,30 +905,26 @@ export const searchMyAllAppointmentUserApi = asyncHandler(async (req, res) => {
 
     if (appointmentDate) searchCriteria["appointmentDate"] = appointmentDate;
     if (appointmentNumber) searchCriteria["appointmentNumber"] = parseInt(appointmentNumber);
-    if (status) searchCriteria["status"] = status; 
+    if (status) searchCriteria["status"] = status;
 
     let filteredAppointmentIds = null;
     if (txnId) {
-      const matchingTransactions = await Transaction.find({ txnId }); 
+      const matchingTransactions = await Transaction.find({ txnId });
       if (matchingTransactions.length === 0) {
-        return res.status(200).json({ status: true, hasMore: false,data: [], message: "No appointments found for the given txnId" });
+        return res.status(200).json({ status: true, hasMore: false, data: [], message: "No appointments found for the given txnId" });
       }
       filteredAppointmentIds = matchingTransactions.map((txn) => txn.appointmentId.toString());
     }
 
- 
     if (filteredAppointmentIds) {
       searchCriteria["_id"] = { $in: filteredAppointmentIds };
     }
 
     // Fetch matching appointments
-    const appointments = await Appointment.find(searchCriteria)
-      .populate("clinicId", "_id name address") 
-      .populate("doctorId", "_id name profileUrl") 
-      .populate("serviceId", "treatmentName"); 
+    const appointments = await Appointment.find(searchCriteria).populate("clinicId", "_id name address").populate("doctorId", "_id name profileUrl").populate("serviceId", "treatmentName");
 
     if (!appointments || appointments.length === 0) {
-      return res.status(200).json({ status: true, data: [], hasMore: false,message: "No appointments found for the given txnId" });
+      return res.status(200).json({ status: true, data: [], hasMore: false, message: "No appointments found for the given txnId" });
     }
 
     // Create a map for txnId lookup
@@ -942,7 +939,6 @@ export const searchMyAllAppointmentUserApi = asyncHandler(async (req, res) => {
     });
     const treatmentMap = new Map(treatments.map((treatment) => [treatment.appointmentId.toString(), treatment._id]));
 
-    // Format the response data
     const responseData = appointments.map((appointment) => ({
       appointmentId: appointment._id,
       appointmentNumber: appointment.appointmentNumber,
@@ -956,13 +952,120 @@ export const searchMyAllAppointmentUserApi = asyncHandler(async (req, res) => {
       appointmentTime: appointment.appointmentTime,
       txnId: transactionMap.get(appointment._id.toString()) || null,
       clinicId: appointment.clinicId._id,
-      patientTreatmentId: treatmentMap.get(appointment._id.toString()) || null, 
+      patientTreatmentId: treatmentMap.get(appointment._id.toString()) || null,
     }));
 
-    // Return the response
     return res.json({ status: true, data: responseData, hasMore: false });
   } catch (error) {
     console.error(error);
     return res.status(500).json({ status: false, message: "Internal server error" });
+  }
+});
+
+// rating
+export const giveRatingUserApi = asyncHandler(async (req, res) => {
+  const { rating, comment } = req.body;
+  const userId = req.user._id;
+  const { doctorId } = req.params;
+  if (!userId || !doctorId || !rating) {
+    return res.status(400).json({
+      status: false,
+      message: "userId, doctorId, and rating are required",
+    });
+  }
+
+  try {
+    const completedAppointment = await Appointment.findOne({
+      userId,
+      doctorId,
+      status: "completed",
+    });
+
+    if (!completedAppointment) {
+      return res.status(400).json({
+        status: false,
+        message: "User must have a completed appointment with the doctor before rating",
+      });
+    }
+
+    // Check if the rating already exists for this user and doctor
+    const existingRating = await Rating.findOne({ userId, doctorId });
+
+    const currentDate = moment.tz("Asia/Kolkata").format("Do MMM, YYYY"); // Get current date in Asia/Kolkata timezone
+    const currentTimestamp = moment.tz("Asia/Kolkata").toDate(); // Get current timestamp in Asia/Kolkata timezone
+
+    if (existingRating) {
+      // Update the existing rating if found
+      existingRating.rating = rating;
+      existingRating.comment = comment || existingRating.comment; // Update comment if provided
+      existingRating.timestamp = currentTimestamp; // Update the timestamp with the correct time zone
+      existingRating.date = currentDate; // Update the formatted date with the correct time zone
+
+      const updatedRating = await existingRating.save();
+      return res.status(200).json({
+        status: true,
+        message: "Rating updated successfully",
+        data: updatedRating,
+      });
+    }
+
+    // If no existing rating, create a new one
+    const newRating = new Rating({
+      userId,
+      doctorId,
+      rating,
+      comment,
+      timestamp: currentTimestamp, // Save the timestamp in the correct time zone
+      date: currentDate, // Save the date in the correct time zone
+    });
+
+    const savedRating = await newRating.save();
+    return res.status(201).json({
+      status: true,
+      message: "Rating created successfully",
+      data: savedRating,
+    });
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({
+      status: false,
+      message: "Internal server error",
+    });
+  }
+});
+
+export const getMyRatingApi = asyncHandler(async (req, res) => {
+  const userId = req.user._id;
+  const { doctorId } = req.params;
+
+  if (!doctorId) {
+    return res.status(400).json({
+      status: false,
+      message: "doctorId is required",
+    });
+  }
+
+  try {
+    const rating = await Rating.findOne({ userId, doctorId }).select("-userId -doctorId -date -createdAt -updatedAt -__v");
+
+    if (!rating) {
+      return res.status(200).json({
+        status: false,
+        data: [],
+        message: "No rating found for this user and doctor",
+      });
+    }
+
+    return res.status(200).json({
+      status: true,
+      message: "Rating fetched successfully",
+      data: rating,
+    });
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({
+      status: false,
+      message: "Internal server error",
+    });
   }
 });

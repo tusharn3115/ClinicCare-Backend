@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { validationResult } from "express-validator";
-import { changePasswordValidation, userRegisterValidation, userUpdateValidation } from "../validators/User.validator.js";
+import { changePasswordValidation, ratingValidation, userRegisterValidation, userUpdateValidation } from "../validators/User.validator.js";
 import { upload } from "../middlewares/multer.middleware.js";
 import {
   changeUserActivePasswordApi,
@@ -19,6 +19,8 @@ import {
   userRegisterApi,
   verifyUserEmailApi,
   searchMyAllAppointmentUserApi,
+  giveRatingUserApi,
+  getMyRatingApi,
 } from "../controllers/User.controller.js";
 import { UserVerifyMiddleware } from "../middlewares/UserVerify.middleware.js";
 
@@ -107,5 +109,22 @@ router.get("/get-my-all-appointment", UserVerifyMiddleware, getAllAppointmentsAc
 router.get("/get-my-rejected-appointment/:appointmentId", UserVerifyMiddleware, rejectedAppointmentUserByIdApi);
 router.get("/get-my-completed-appointment/:patientTreatmentId", UserVerifyMiddleware, viewAppointmentUserApiByIdApi);
 router.get("/search-my-all-appointment", UserVerifyMiddleware, searchMyAllAppointmentUserApi);
+
+// rating
+router.post(
+  "/give-doctor-rating/:doctorId",
+  ratingValidation,
+  (req, res, next) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ success: false, message: errors.array() });
+    }
+
+    next();
+  },
+  UserVerifyMiddleware,
+  giveRatingUserApi
+);
+router.get("/get-my-rating/:doctorId", UserVerifyMiddleware, getMyRatingApi);
 
 export default router;

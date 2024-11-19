@@ -90,3 +90,23 @@ export const changePasswordValidation = [
     .matches(/[0-9]/).withMessage("New password must contain at least one number.")
     .matches(/[\W_]/).withMessage("New password must contain at least one special character."),
 ];
+
+
+
+
+export const ratingValidation = [
+  body("rating")
+    .exists().withMessage("Rating is required.")
+    .isFloat({ min: 1, max: 5 }).withMessage("Rating must be a number between 1 and 5.")
+    .custom((value) => {
+      if (!/^(\d(\.\d{1})?)$/.test(value)) {
+        throw new Error("Rating must be between 1 and 5, with one decimal place if applicable.");
+      }
+      return true;
+    }),
+
+  body("comment")
+    .optional()
+    .isString().withMessage("Comment must be a valid string.")
+    .isLength({ max: 500 }).withMessage("Comment cannot be longer than 500 characters."),
+];
