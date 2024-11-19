@@ -19,6 +19,7 @@ import Service from "../models/Services.model.js";
 import moment from "moment-timezone";
 import Patient from "../models/Patient.model.js";
 import { appointmentCompletedTemplate, appointmentRejectTemplate } from "../utils/EmailTemplate/TreatmentCompleteTheme.js";
+import PlatformFee from "../models/PlatformFee.model.js";
 
 const getPublicIdFromUrl = (url) => {
   const urlParts = url.split("/");
@@ -2735,4 +2736,86 @@ export const getTransactionByIdApi = asyncHandler(async (req, res) => {
   }
 });
 
-// search appointment name
+// Patient
+
+export const searchUserInDoctorApi = asyncHandler(async (req, res) => {
+  try {
+    const searchQuery = req.query.search;
+
+    if (!searchQuery) {
+      return res.status(400).json({ message: "Search query is required" });
+    }
+
+    const users = await User.find({
+      $or: [{ name: { $regex: searchQuery, $options: "i" } }, { email: { $regex: searchQuery, $options: "i" } }, { mobile: { $regex: searchQuery, $options: "i" } }],
+    })
+      .select("name email mobile profileUrl _id")
+      .limit(5); // Limit results to a maximum of 5
+
+    if (users.length === 0) {
+      return res.status(200).json({ status: true, message: "No users found" });
+    }
+
+    res.json({
+      status: true,
+      data: users.map((user) => ({
+        userId: user._id,
+        profileUrl: user.profileUrl,
+        name: user.name,
+        email: user.email,
+      })),
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Server error" });
+  }
+});
+
+export const getPatientDetailsApi = asyncHandler(async (req, res) => {
+  try {
+    const { userId } = req.params; 
+    const doctorId = req.user._id;
+
+    // Fetch user details
+    const userData = await User.findById(userId).select("name email mobile bloodGroup dob");
+
+    if (!userData) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    const userTimeZone = 'Asia/Kolkata'; 
+
+    const age = moment.tz(userData.dob, userTimeZone).fromNow(true).split(' ')[0]; 
+
+    const serviceData = await Service.find({ doctorId }).select("treatmentName _id fees");
+
+    if (!serviceData) {
+      return res.status(404).json({ message: "Service d ata not found" });
+    }
+
+    const clinicData = await Clinic.find({ doctorId }).select("_id name");
+
+    if (!clinicData) {
+      return res.status(404).json({ message: "Clinic data not found" });
+    }
+
+    const platformFee = await PlatformFee.find().select("fees");
+
+    if (!platformFee) {
+      return res.status(404).json({ message: "Platform fee data not found" });
+    }
+
+    res.json({
+      status: true,
+      data: {
+        userData: { age, ...userData.toObject() }, // Add age and user data
+        platformFee: platformFee, // Platform fee data
+        clinicData: clinicData, // Clinic data
+        serviceData: serviceData, // Service data
+      },
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Server error" });
+  }
+});

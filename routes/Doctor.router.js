@@ -18,6 +18,7 @@ import {
   getMyClinicsApi,
   getMyselfDoctor,
   getMyServicesApi,
+  getPatientDetailsApi,
   getServiceByIdApi,
   getTodayAppointmentByAppointmentNumber,
   getTodayAppointmentsByTreatmentName,
@@ -29,6 +30,7 @@ import {
   searchDoctorAllAppointmentsApi,
   searchTodayAppointmentsByTime,
   searchTransactionDetailsApi,
+  searchUserInDoctorApi,
   serviceMySearchApi,
   updateDoctorServiceApi,
   uploadClinicPhotosApi,
@@ -208,7 +210,10 @@ router.route("/patient/view-rejected-appointment-by-id-doctor/:appointmentId").g
 // Transaction
 router.route("/transaction/get-my-all-transaction").get(DoctorVerifyMiddleware, getAllTransactionDetailsByDoctorApi);
 router.route("/transaction/search-my-all-transaction").get(DoctorVerifyMiddleware, searchTransactionDetailsApi);
-
 router.route("/transaction/get-my-all-transaction/:transactionId").get(DoctorVerifyMiddleware, getTransactionByIdApi);
+
+// Patient
+router.route("/patient/search-user").get(DoctorVerifyMiddleware, searchUserInDoctorApi);
+router.route("/patient/get-patient-details/:userId").get(DoctorVerifyMiddleware, getPatientDetailsApi);
 
 export default router;
