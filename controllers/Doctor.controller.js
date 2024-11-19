@@ -2287,10 +2287,7 @@ export const viewPatientDetailsByIdApi = asyncHandler(async (req, res) => {
     }
 
     // Fetch the patient's appointments
-    const appointments = await Appointment.find({ userId: patient.userId._id })
-      .populate("serviceId", "treatmentName specialty")
-      .populate("doctorId", "name specialization")
-      .exec();
+    const appointments = await Appointment.find({ userId: patient.userId._id }).populate("serviceId", "treatmentName specialty").populate("doctorId", "name specialization").exec();
 
     // Sort appointments by appointmentDate, then by time (PM first, then AM)
     const sortedAppointments = appointments
@@ -2317,9 +2314,7 @@ export const viewPatientDetailsByIdApi = asyncHandler(async (req, res) => {
       });
 
     // Filter appointments to only include completed ones
-    const completedAppointments = sortedAppointments.filter(
-      (appointment) => appointment.status === "completed"
-    );
+    const completedAppointments = sortedAppointments.filter((appointment) => appointment.status === "completed");
 
     // Determine if we have more than the limit number of completed appointments
     const hasMore = completedAppointments.length > limit;
@@ -2368,8 +2363,6 @@ export const viewPatientDetailsByIdApi = asyncHandler(async (req, res) => {
     return res.status(500).json({ status: false, message: "Patient server error" });
   }
 });
-
-
 
 export const viewAppointmentApiByLowIdApi = asyncHandler(async (req, res) => {
   const { patientTreatmentId } = req.params;
@@ -2431,7 +2424,6 @@ export const viewAppointmentApiByLowIdApi = asyncHandler(async (req, res) => {
     res.status(500).json({ message: "Internal server error" });
   }
 });
-
 
 // rejected Appointment
 export const rejectedAppointmentByIdApi = asyncHandler(async (req, res) => {
@@ -2742,6 +2734,5 @@ export const getTransactionByIdApi = asyncHandler(async (req, res) => {
     });
   }
 });
-
 
 // search appointment name

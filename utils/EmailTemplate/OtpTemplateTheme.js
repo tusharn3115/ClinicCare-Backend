@@ -809,7 +809,6 @@ export const appointmentConfirmationTemplate = (savedAppointment, username, appo
   `;
 };
 
-
 export const transactionFailedTemplate = (AppointmentTemp, username, doctorName, merchantTransactionId) => {
   return `
     <!DOCTYPE html>

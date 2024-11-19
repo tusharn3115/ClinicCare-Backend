@@ -397,9 +397,7 @@ export const searchOurDoctorApi = asyncHandler(async (req, res) => {
       .exec();
 
     // Fetch ratings for each doctor and calculate the average rating
-    const ratings = await Rating.aggregate([
-      { $group: { _id: "$doctorId", avgRating: { $avg: "$rating" } } },
-    ]);
+    const ratings = await Rating.aggregate([{ $group: { _id: "$doctorId", avgRating: { $avg: "$rating" } } }]);
 
     // Convert ratings array to a map for easier access by doctorId
     const ratingMap = ratings.reduce((map, rating) => {
@@ -535,7 +533,6 @@ export const searchOurDoctorApi = asyncHandler(async (req, res) => {
   }
 });
 
-
 export const getRandomOurDoctorApi = asyncHandler(async (req, res) => {
   try {
     // Fetch 20 random records from the Service collection
@@ -635,7 +632,6 @@ export const getRandomOurDoctorApi = asyncHandler(async (req, res) => {
     });
   }
 });
-
 
 export const getDoctorServicesByIdApi = asyncHandler(async (req, res) => {
   try {
@@ -932,7 +928,6 @@ export const getUniqueCitiesApi = asyncHandler(async (req, res) => {
   }
 });
 
-
 export const getTreatmentNamesByCityApi = asyncHandler(async (req, res) => {
   const { city } = req.params;
 
@@ -1037,7 +1032,6 @@ export const getTreatmentNamesByCityApi = asyncHandler(async (req, res) => {
   }
 });
 
-
 export const getSpecialtiesByTreatmentApi = asyncHandler(async (req, res) => {
   const { city, treatmentName } = req.params;
 
@@ -1141,7 +1135,6 @@ export const getSpecialtiesByTreatmentApi = asyncHandler(async (req, res) => {
     });
   }
 });
-
 
 export const getDoctorsByCityTreatmentAndSpecialtyApi = asyncHandler(async (req, res) => {
   const { city, treatmentName, specialty } = req.params;
@@ -1248,7 +1241,6 @@ export const getDoctorsByCityTreatmentAndSpecialtyApi = asyncHandler(async (req,
     });
   }
 });
-
 
 export const getClinicDetailsByIdApi = asyncHandler(async (req, res) => {
   const { id } = req.params;
@@ -1469,7 +1461,7 @@ export const searchDoctorRatingsAllApi = asyncHandler(async (req, res) => {
       if (search) {
         ratings = await Rating.find({
           doctorId,
-          comment: { $regex: search, $options: "i" }, 
+          comment: { $regex: search, $options: "i" },
         }).populate({
           path: "userId",
           select: "name email profileUrl",
@@ -1478,16 +1470,13 @@ export const searchDoctorRatingsAllApi = asyncHandler(async (req, res) => {
 
       if (!ratings || ratings.length === 0) {
         const user = await User.findOne({
-          $or: [
-            { name: { $regex: search, $options: "i" } }, 
-            { email: { $regex: search, $options: "i" } }, 
-          ],
+          $or: [{ name: { $regex: search, $options: "i" } }, { email: { $regex: search, $options: "i" } }],
         });
 
         if (user) {
           ratings = await Rating.find({
             doctorId,
-            userId: user._id, 
+            userId: user._id,
           }).populate({
             path: "userId",
             select: "name email profileUrl",

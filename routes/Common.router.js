@@ -78,14 +78,9 @@ router.route("/get-doctors-by-city-treatment-specialty/:city/:treatmentName/:spe
 router.route("/get-clinic-by-id/:id").get(getClinicDetailsByIdApi);
 router.route("/get-platform-stats").get(getTotalPlatformStatsApi);
 
-
-
-
 // rating
 router.route("/get-rating-doctor-all/:doctorId").get(getDoctorRatingsAllApi);
 router.route("/get-rating-doctor-sortBy/:doctorId").get(getDoctorRatingsAllSortedApi);
 router.route("/search-rating-doctor/:doctorId").get(searchDoctorRatingsAllApi);
-
-
 
 export default router;
