@@ -31,6 +31,7 @@ import {
   processRejectAppointmentByAppointmentId,
   rejectedAppointmentByIdApi,
   searchDoctorAllAppointmentsApi,
+  searchPatientDetailsByDoctorIdApi,
   searchTodayAppointmentsByTime,
   searchTransactionDetailsApi,
   searchUserInDoctorApi,
@@ -242,5 +243,6 @@ router.route("/patient/book-patient-appointment-temp").post(
 router.route("/patient/book-patient-appointment-payment-status/:transactionId").get(DoctorVerifyMiddleware, checkBookAppointmentPaymentStatusApi);
 router.route("/patient/doctor-patient-list-all").get(DoctorVerifyMiddleware, activeDoctorPatientListApi);
 router.route("/patient/view-patient-by-id-doctor-my/:userId").get(DoctorVerifyMiddleware, viewPatientDetailsByMeDoctorIdApi);
+router.route("/patient/search-patient-list-by-doctor").get(DoctorVerifyMiddleware, searchPatientDetailsByDoctorIdApi);
 
 export default router;

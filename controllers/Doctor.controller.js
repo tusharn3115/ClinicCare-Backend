@@ -3190,3 +3190,84 @@ export const viewPatientDetailsByMeDoctorIdApi = asyncHandler(async (req, res) =
     return res.status(500).json({ status: false, message: "Patient server error" });
   }
 });
+
+// search patient list
+
+export const searchPatientDetailsByDoctorIdApi = asyncHandler(async (req, res) => {
+  try {
+    const { patientName, patientEmail, patientMobile, AppointmentDate, limit, page } = req.query;
+    const doctorId = req.user._id; // The current authenticated doctor
+
+    const pageSize = parseInt(limit) || 10; // Default limit is 10
+    const currentPage = parseInt(page) || 1; // Default page is 1
+
+    // Step 1: Fetch all appointments for the given doctor
+    const appointments = await Appointment.find({ doctorId })
+      .populate("userId", "name email mobile profileUrl dob") // Populate patient data
+      .populate("serviceId", "treatmentName specialty") // Populate service data
+      .exec();
+
+    if (appointments.length === 0) {
+      return res.status(404).json({ status: false, message: "No appointments found for this doctor" });
+    }
+
+    // Step 2: Apply search filters
+    let filteredAppointments = appointments;
+
+    // Filter by patient email, name, or mobile (if provided)
+    if (patientEmail) {
+      filteredAppointments = filteredAppointments.filter((appointment) => appointment.userId.email.toLowerCase().includes(patientEmail.toLowerCase()));
+    }
+
+    if (patientName) {
+      filteredAppointments = filteredAppointments.filter((appointment) => appointment.userId.name.toLowerCase().includes(patientName.toLowerCase()));
+    }
+
+    if (patientMobile) {
+      filteredAppointments = filteredAppointments.filter((appointment) => appointment.userId.mobile.includes(patientMobile));
+    }
+
+    // Filter by appointment date (if provided)
+    if (AppointmentDate) {
+      filteredAppointments = filteredAppointments.filter((appointment) => appointment.appointmentDate === AppointmentDate);
+    }
+
+    // Step 3: Remove duplicate patients based on `userId`
+    const uniqueAppointments = [...new Map(filteredAppointments.map((item) => [item.userId._id, item])).values()];
+
+    // Step 4: Pagination Logic
+    const totalRecords = uniqueAppointments.length;
+    const totalPages = Math.ceil(totalRecords / pageSize);
+    const offset = (currentPage - 1) * pageSize;
+    const paginatedAppointments = uniqueAppointments.slice(offset, offset + pageSize);
+
+    // Step 5: Prepare the response data
+    const patientData = paginatedAppointments.map((appointment) => ({
+      userId: appointment.userId._id, // Patient ID
+      appointmentNumber: appointment._id, // Appointment ID
+      userName: appointment.userId.name, // Patient name
+      userProfileUrl: appointment.userId.profileUrl, // Patient profile image URL
+      email: appointment.userId.email, // Patient email
+      mobile: appointment.userId.mobile, // Patient mobile number
+      dob: appointment.userId.dob, // Patient date of birth
+      lastAppointmentDate: appointment.appointmentDate, // Last appointment date
+    }));
+
+    // Step 6: Return the response with pagination details
+    return res.status(200).json({
+      status: true,
+      data: patientData, // List of unique filtered patients
+      pagination: {
+        currentPage: currentPage,
+        totalPages: totalPages,
+        totalRecords: totalRecords,
+        limit: pageSize,
+        hasPrevPage: currentPage > 1,
+        hasNextPage: currentPage < totalPages,
+      },
+    });
+  } catch (error) {
+    console.log(error);
+    return res.status(500).json({ status: false, message: "Error fetching patient data" });
+  }
+});
