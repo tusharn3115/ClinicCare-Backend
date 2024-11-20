@@ -47,7 +47,7 @@ export const createPaymentSendApi = async (res, appointment, platformFee) => {
   let saltKey = process.env.PHONE_PAY_SALT_KEY;
   let merchant_id = process.env.PHONE_PAY_MERCHANT_ID;
 
-  const transactionId = `TXN_${new Date().getTime()}`;
+  const transactionId = `T${new Date().getTime()}`;
   const appointmentId = appointment._id;
   // Ensure all required fields are provided
   if (!transactionId || !appointmentId) {

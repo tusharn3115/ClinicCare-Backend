@@ -333,7 +333,7 @@ export const verifyPaymentCompletedApi = async (req, res) => {
         appointmentNumber,
         status: "completed",
       });
-      await appointment.save();
+      let saveAppointment = await appointment.save();
 
       transactionData.paymentInfo = [
         {
@@ -344,13 +344,16 @@ export const verifyPaymentCompletedApi = async (req, res) => {
         },
       ];
 
+      // Ensure transaction refers to the saved appointment
+      transactionData.appointmentId = saveAppointment._id;
+
       const transaction = await new Transaction(transactionData).save();
 
       // Save the PatientTreatment record
       const patientTreatmentData = {
         userId,
         patientId,
-        appointmentId: appointment._id,
+        appointmentId: saveAppointment._id, // Use the saved appointment ID
         transactionId: transaction._id,
         doctorId: tempAppointment.doctorId,
         serviceId: tempAppointment.serviceId,
@@ -369,7 +372,7 @@ export const verifyPaymentCompletedApi = async (req, res) => {
       // Save the Patient record
       const patient = new Patient({
         userId,
-        appointmentId: appointment._id,
+        appointmentId: saveAppointment._id, // Use the saved appointment ID
         transactionId: transaction._id,
       });
       await patient.save();
@@ -430,6 +433,9 @@ export const verifyPaymentCompletedApi = async (req, res) => {
           message: response.data.message || "Payment failed",
         },
       ];
+
+      // Ensure transaction refers to the saved appointment
+      transactionData.appointmentId = saveAppointment._id;
 
       const transaction = await new Transaction(transactionData).save();
 

@@ -477,11 +477,13 @@ export const getTodayAppointmentsActiveUserApi = asyncHandler(async (req, res) =
       });
     }
 
+
     const appointmentIds = appointments.map((appointment) => appointment._id);
 
     const transactions = await Transaction.find({
       appointmentId: { $in: appointmentIds },
     }).select("txnId appointmentId");
+    console.log(transactions)
 
     const transactionMap = new Map();
     transactions.forEach((txn) => {
