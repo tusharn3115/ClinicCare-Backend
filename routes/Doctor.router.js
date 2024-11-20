@@ -6,6 +6,7 @@ import {
   addClinicWorkingDaysDetailsApi,
   addDoctorServiceApi,
   bookPatientAppointmentTempApi,
+  checkBookAppointmentPaymentStatusApi,
   clinicMySearchApi,
   deleteClinicApi,
   deleteClinicPhotoApi,
@@ -235,5 +236,7 @@ router.route("/patient/book-patient-appointment-temp").post(
   DoctorVerifyMiddleware,
   bookPatientAppointmentTempApi
 );
+// check weather payment received
+router.route("/patient/book-patient-appointment-payment-status/:transactionId").get(DoctorVerifyMiddleware, checkBookAppointmentPaymentStatusApi);
 
 export default router;

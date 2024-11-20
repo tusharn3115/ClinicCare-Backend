@@ -2854,11 +2854,7 @@ const convertToISTDate = (appointmentDate, appointmentTime) => {
   return appointmentDateTime;
 };
 
-
-
 // payment link method
-
-
 
 export const bookPatientAppointmentTempApi = async (req, res) => {
   const { appointmentData, appointmentTime, serviceId, userId } = req.body;
@@ -2904,10 +2900,6 @@ export const bookPatientAppointmentTempApi = async (req, res) => {
       return res.status(400).json({ status: false, message: "Selected time is outside clinic's operating hours" });
     }
 
-    if (new Date(appointmentData).toDateString() === new Date().toDateString() && appointmentTimeObj < new Date()) {
-      return res.status(400).json({ status: false, message: "Selected time is in the past" });
-    }
-
     const existingAppointments = await Appointment.find({
       clinicId,
       serviceId,
@@ -2923,11 +2915,7 @@ export const bookPatientAppointmentTempApi = async (req, res) => {
       appointmentTime: appointmentTime.toLowerCase(),
     });
     if (appointmentCheck) {
-      return res.status(400).json({ status: false, message: "This service is already booked for this date and time by you" });
-    }
-
-    if (existingAppointments.length >= limit) {
-      return res.status(400).json({ status: false, message: `Time slot is fully booked. Limit of ${limit} reached` });
+      return res.status(400).json({ status: false, message: "This service is already booked for this date and time by you for this user" });
     }
 
     const appointmentDataToSave = {
@@ -2949,51 +2937,92 @@ export const bookPatientAppointmentTempApi = async (req, res) => {
       appointmentTimeFormat: convertToISTDate(appointmentData, appointmentTime),
     };
 
-    // Find an existing PatientTreatmentTemp document or create a new one
-    let appointment = await PatientTreatmentTemp.findOne({ userId });
+    let appointment = await PatientTreatmentTemp.findOne({ doctorId });
 
     if (appointment) {
-      // Update the existing appointment with the new treatment data
       Object.assign(appointment, appointmentDataToSave);
     } else {
-      // Create a new PatientTreatmentTemp document if not found
       appointment = new PatientTreatmentTemp(appointmentDataToSave);
     }
 
-    // Destructure the treatment details from the request body
     const { followUpDate, notes, testPrescribed, diseaseName, symptoms, treatmentOutcome, medications } = req.body;
     if (!diseaseName || !symptoms || !medications || medications.length === 0) {
       return res.status(400).json({ message: "Missing required fields" });
     }
 
-    // Add the treatment details to the appointment object
     appointment.followUpDate = followUpDate;
     appointment.notes = notes;
     appointment.diseaseName = diseaseName;
     appointment.symptoms = symptoms;
     appointment.treatmentOutcome = treatmentOutcome;
     appointment.testPrescribed = testPrescribed;
-    appointment.medications = medications; // Add medications directly
+    appointment.medications = medications;
 
-    // Save the updated or newly created appointment
     await appointment.save();
-
-    // Prepare the response data
-    const fullData = {
-      status: true,
-      treatmentDetails: appointment,
-      user: appointment.userId,
-      doctor: appointment.doctorId,
-      clinic: appointment.clinicId,
-      appointment: appointment._id,
-    };
 
     // Trigger the payment process
     return createPaymentSendApi(res, appointment, platformFee);
-
   } catch (error) {
     console.error(error);
     return res.status(500).json({ status: false, message: "An error occurred while booking the appointment" });
   }
 };
 
+// check status of payment
+export const checkBookAppointmentPaymentStatusApi = asyncHandler(async (req, res) => {
+  try {
+    const { transactionId } = req.params;
+
+    if (!transactionId) {
+      return res.status(400).json({
+        status: false,
+        message: "Transaction ID is required.",
+      });
+    }
+
+    // Find the transaction and populate related fields
+    const findTransaction = await Transaction.findOne({ txnId: transactionId })
+      .populate({
+        path: "appointmentId",
+        select: "appointmentDate appointmentTime service",
+      })
+      .populate({
+        path: "userId",
+        select: "name profileUrl",
+      });
+    if (findTransaction) {
+      // return patient treatment id
+      const patientTreatment = await PatientTreatment.findOne({ transactionId: findTransaction._id }).select("_id");
+      const responseData = {
+        appointmentId: findTransaction.appointmentId,
+        user: findTransaction.userId,
+        patientTreatmentId: patientTreatment,
+        TransactionData: {
+          txnId: findTransaction.txnId,
+          amountReceived: findTransaction.amount,
+          status: findTransaction.methodRes.data.responseCode,
+          paymentType: findTransaction.methodRes.data.paymentInstrument.type,
+        },
+      };
+
+      return res.json({
+        status: true,
+        data: true,
+        transactionDetails: responseData,
+        message: "Transaction found for the given Txn ID.",
+      });
+    } else {
+      return res.json({
+        status: true,
+        data: null,
+        message: "No transaction found for the given Txn ID.",
+      });
+    }
+  } catch (error) {
+    console.error("Error while checking payment status:", error);
+    return res.status(500).json({
+      status: false,
+      error: "An error occurred while checking the payment status.",
+    });
+  }
+});

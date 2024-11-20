@@ -563,7 +563,7 @@ export const sendPaymentUrlTemplate = (data) => {
       </head>
       <body>
         <div class="container">
-          <h1>Appointment Booking Confirmation</h1>
+          <h1>Pay For Appointment Fee</h1>
           <p>Hello ${data.treatment.userId.name},</p>
           <p>Your appointment with Dr. ${doctor.name} has been successfully booked. Please find the payment details below to confirm your appointment.</p>
 

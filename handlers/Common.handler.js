@@ -15,6 +15,8 @@ import axios from "axios";
 import crypto from "crypto";
 import { sendPaymentUrlTemplate } from "../utils/EmailTemplate/TreatmentCompleteTheme.js";
 import Clinic from "../models/Clinic.model.js";
+import { asyncHandler } from "../utils/asyncHandler.js";
+import Transaction from "../models/Transaction.model.js";
 // create admin account
 export const sendOtpEmailCommon = async (admin, type) => {
   if (type == "forget-password") {
@@ -150,3 +152,4 @@ export const createPaymentSendApi = async (res, appointment, platformFee) => {
     return res.status(500).json({ status: false, error: "An error occurred while initiating the payment" });
   }
 };
+
