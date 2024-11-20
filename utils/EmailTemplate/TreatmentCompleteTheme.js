@@ -88,6 +88,16 @@ export const appointmentCompletedTemplate = (data) => {
               text-align: center;
               padding: 10px 0;
             }
+              a {
+    color: #ffffff; /* This will make the text inside the link white */
+  }
+      .button.rate {
+    color: white; /* Ensure the text inside the button is white */
+    text-decoration: none; /* Remove underline if any */
+  }
+  .button.rate:hover {
+    background-color: #1d65b9; /* Make the hover color darker if needed */
+  }
           </style>
         </head>
         <body>
@@ -249,7 +259,7 @@ export const appointmentCompletedTemplate = (data) => {
             <div class="thanks-message">
               <p>Thank you for choosing our services. We wish you a speedy recovery!</p>
               <p>Please don't forget to rate Dr. ${data.doctor.name}. Click the link below to provide your feedback:</p>
-              <a href="https://clinic-care-three.vercel.app/user/doctor-rating/${data.doctorId}" class="button" target="_blank">Rate Doctor</a>
+              <a href="https://clinic-care-three.vercel.app/user/doctor-rating/${data.doctorId}" class="button rate" target="_blank">Rate Doctor</a>
             </div>
           </div>
         </body>
@@ -449,10 +459,6 @@ export const appointmentRejectTemplate = (data) => {
     `;
 };
 
-
-
-
-
 export const sendPaymentUrlTemplate = (data) => {
   const appointment = data.AppData;
   const doctor = data.AppData.doctorId;
@@ -538,6 +544,21 @@ export const sendPaymentUrlTemplate = (data) => {
             text-align: center;
             padding: 10px 0;
           }
+
+          .button {
+    display: inline-block;
+    padding: 12px 24px;
+    font-size: 16px;
+    color: #ffffff; /* Ensure the text inside the button is white */
+    background-color: #27ae60;
+    border-radius: 4px;
+    text-decoration: none;
+    margin-top: 20px;
+    transition: background-color 0.3s;
+  }
+  .button:hover {
+    background-color: #2ecc71;
+  }
         </style>
       </head>
       <body>
@@ -570,7 +591,7 @@ export const sendPaymentUrlTemplate = (data) => {
             </tr>
             <tr>
               <th>Total</th>
-              <td>₹${(appointment.service.fees + appointment.service.platformFee) || 0}</td>
+              <td>₹${appointment.service.fees + appointment.service.platformFee || 0}</td>
             </tr>
           </table>
 

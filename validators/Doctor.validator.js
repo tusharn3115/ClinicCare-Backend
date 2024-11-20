@@ -157,6 +157,8 @@ export const serviceValidator = [
   body("description").trim().notEmpty().withMessage("Description is required.").isString().withMessage("Description must be a string."),
 ];
 
+
+
 export const processAppointmentValidator = [
   body("appointmentId").isMongoId().withMessage("Invalid appointment ID format.").notEmpty().withMessage("Appointment ID is required."),
 
@@ -178,7 +180,6 @@ export const processAppointmentValidator = [
 
   body("symptoms").isLength({ min: 1 }).withMessage("Symptoms are required.").trim().escape(),
 
-  body("treatmentOutcome").optional().isString().withMessage("Treatment outcome must be a string.").trim(),
 
   body("medications")
     .isArray({ min: 1 })

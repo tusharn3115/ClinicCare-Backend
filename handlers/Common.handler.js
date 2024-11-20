@@ -14,6 +14,7 @@ const getPublicIdFromUrl = (url) => {
 import axios from "axios";
 import crypto from "crypto";
 import { sendPaymentUrlTemplate } from "../utils/EmailTemplate/TreatmentCompleteTheme.js";
+import Clinic from "../models/Clinic.model.js";
 // create admin account
 export const sendOtpEmailCommon = async (admin, type) => {
   if (type == "forget-password") {
@@ -69,7 +70,7 @@ export const createPaymentSendApi = async (res, appointment, platformFee) => {
       name: user.name,
       email: user.email,
       amount: moneyAmount,
-      redirectUrl: `${backendUrl}/api/v1/transaction/verify-payment/${transactionId}/${appointmentId}?status=completed`,
+      redirectUrl: `${backendUrl}/api/v1/transaction/verify-payment-completed/${transactionId}/${appointmentId}`,
       redirectMode: "POST",
       mobileNumber: user.mobile,
       paymentInstrument: {
@@ -104,14 +105,14 @@ export const createPaymentSendApi = async (res, appointment, platformFee) => {
       .then(async (response) => {
         const paymentUrl = response.data.data.instrumentResponse.redirectInfo.url;
 
-      
-        const doctor = await Doctor.findById(appointment.doctorId); 
+        const doctor = await Doctor.findById(appointment.doctorId);
+        const clinicData = await Clinic.findById(appointment.clinicId);
         const emailData = {
           treatment: {
             userId: user,
           },
           AppData: {
-            doctorId: doctor, 
+            doctorId: doctor,
             appointmentDate: appointment.appointmentDate,
             appointmentTime: appointment.appointmentTime,
             appointmentNumber: appointment.appointmentNumber,
@@ -121,7 +122,7 @@ export const createPaymentSendApi = async (res, appointment, platformFee) => {
               fees: appointment.service.fees,
               platformFee: platformFee,
             },
-            clinicName: appointment.clinicName,
+            clinicName: clinicData.name,
           },
           paymentUrl: paymentUrl,
         };

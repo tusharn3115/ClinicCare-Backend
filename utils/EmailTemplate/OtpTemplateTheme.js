@@ -691,7 +691,7 @@ export const userVerificationTemplate = (name, verificationLink, token) => {
   `;
 };
 
-export const appointmentConfirmationTemplate = (savedAppointment, username, appointmentNumber, clinicData, doctorId, doctorName, merchantTransactionId) => {
+export const appointmentConfirmationTemplate = (savedAppointment, username, appointmentNumber, clinicData, doctorName, merchantTransactionId) => {
   return `
     <!DOCTYPE html>
     <html>
@@ -800,8 +800,6 @@ export const appointmentConfirmationTemplate = (savedAppointment, username, appo
           <p>${clinicData.address}</p>
           <p>Click the button below to view the clinic's location on Google Maps:</p>
           <a href="https://www.google.com/maps?q=${clinicData.lat},${clinicData.long}" class="button" target="_blank">View Clinic Location</a>
-          <p>Please don't forget to give your feedback and rate the doctor. Click the link below to rate Dr. ${doctorName}:</p>
-          <a href="https://clinic-care-three.vercel.app/user/doctor-rating/${doctorId}" class="button" target="_blank">Rate Doctor</a>
           <p class="footer">If you did not book this appointment, please ignore this email.</p>
         </div>
       </body>

@@ -2,7 +2,7 @@ import { Router } from "express";
 import { validationResult } from "express-validator";
 
 import { UserVerifyMiddleware } from "../middlewares/UserVerify.middleware.js";
-import { createPaymentApi, verifyPaymentApi } from "../controllers/Transaction.controller.js";
+import { createPaymentApi, verifyPaymentApi, verifyPaymentCompletedApi } from "../controllers/Transaction.controller.js";
 import { createTransactionValidation } from "../validators/Transaction.validator.js";
 
 const router = Router();
@@ -23,9 +23,7 @@ router.post(
   UserVerifyMiddleware,
   createPaymentApi
 );
-router.post(
-  "/verify-payment/:merchantTransactionId/:appointmentId",
-  verifyPaymentApi
-);
+router.post("/verify-payment/:merchantTransactionId/:appointmentId", verifyPaymentApi);
+router.post("/verify-payment-completed/:merchantTransactionId/:appointmentId", verifyPaymentCompletedApi);
 
 export default router;
