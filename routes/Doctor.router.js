@@ -2,6 +2,7 @@ import { Router } from "express";
 import { validationResult } from "express-validator";
 import { DoctorVerifyMiddleware } from "../middlewares/DoctorVerifyMiddleware.js";
 import {
+  activeDoctorPatientListApi,
   addClinicGeneralDetailsApi,
   addClinicWorkingDaysDetailsApi,
   addDoctorServiceApi,
@@ -42,6 +43,7 @@ import {
   viewAppointmentApiByIdApi,
   viewAppointmentApiByLowIdApi,
   viewPatientDetailsByIdApi,
+  viewPatientDetailsByMeDoctorIdApi,
 } from "../controllers/Doctor.controller.js";
 import {
   clinicPhase1Validator,
@@ -236,7 +238,9 @@ router.route("/patient/book-patient-appointment-temp").post(
   DoctorVerifyMiddleware,
   bookPatientAppointmentTempApi
 );
-// check weather payment received
+// check weather payment received or not
 router.route("/patient/book-patient-appointment-payment-status/:transactionId").get(DoctorVerifyMiddleware, checkBookAppointmentPaymentStatusApi);
+router.route("/patient/doctor-patient-list-all").get(DoctorVerifyMiddleware, activeDoctorPatientListApi);
+router.route("/patient/view-patient-by-id-doctor-my/:userId").get(DoctorVerifyMiddleware, viewPatientDetailsByMeDoctorIdApi);
 
 export default router;

@@ -3026,3 +3026,167 @@ export const checkBookAppointmentPaymentStatusApi = asyncHandler(async (req, res
     });
   }
 });
+
+// return doctor all patient
+export const activeDoctorPatientListApi = asyncHandler(async (req, res) => {
+  try {
+    let doctorId = req.user._id;
+
+    // Pagination parameters
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+    const skip = (page - 1) * limit;
+
+    // Fetch patient data with pagination
+    const patientData = await PatientTreatment.find({ doctorId }).populate("userId", "name profileUrl email mobile dob").sort({ createdAt: -1 }); // Sort by latest appointment
+
+    // Create a map to store unique patients based on userId
+    const uniquePatientsMap = new Map();
+
+    patientData.forEach((appointment) => {
+      const userId = appointment.userId._id.toString();
+
+      // If the patient is not already in the map, add them
+      if (!uniquePatientsMap.has(userId)) {
+        uniquePatientsMap.set(userId, {
+          userId: appointment.userId._id,
+          appointmentNumber: appointment.appointmentId, // Assuming appointmentId is the appointment number
+          userName: appointment.userId.name,
+          userProfileUrl: appointment.userId.profileUrl,
+          email: appointment.userId.email,
+          mobile: appointment.userId.mobile,
+          dob: appointment.userId.dob,
+          lastAppointmentDate: appointment.createdAt, // Or use appointmentDate if more accurate
+        });
+      }
+    });
+
+    // Convert the map values to an array
+    const uniquePatients = Array.from(uniquePatientsMap.values());
+
+    // Apply pagination to the unique patients
+    const paginatedPatients = uniquePatients.slice(skip, skip + limit);
+
+    // Calculate the total number of unique patients for pagination metadata
+    const totalUniquePatients = uniquePatients.length;
+
+    // Calculate total pages based on the count of unique patients
+    const totalPages = Math.ceil(totalUniquePatients / limit);
+
+    // Return the response with pagination metadata
+    return res.status(200).json({
+      status: true,
+      data: paginatedPatients,
+      pagination: {
+        currentPage: page,
+        totalPages: totalPages,
+        totalRecords: totalUniquePatients, // Total unique patients count
+        limit: limit,
+        hasPrevPage: page > 1,
+        hasNextPage: page < totalPages,
+      },
+    });
+  } catch (error) {
+    console.error("Error while fetching active patient list:", error);
+    return res.status(500).json({
+      status: false,
+      error: "An error occurred while fetching the active patient list.",
+    });
+  }
+});
+
+export const viewPatientDetailsByMeDoctorIdApi = asyncHandler(async (req, res) => {
+  try {
+    const { userId } = req.params;
+    const limit = parseInt(req.query.limit) || 5;
+
+    // Fetch the patient data along with necessary populated fields
+    const patient = await Patient.findOne({ userId })
+      .populate("userId", "name email dob bloodGroup mobile profileUrl gender")
+      .populate("transactionId", "txnId amount platformFee totalAmount methodRes.data.responseCode")
+      .populate("appointmentId", "appointmentNumber status appointmentDuration appointmentTime appointmentDate service");
+
+    if (!patient) {
+      return res.status(404).json({ status: false, message: "Patient not found" });
+    }
+
+    // Fetch the patient's appointments only for the active doctor (using req.user._id)
+    const appointments = await Appointment.find({ userId: patient.userId._id, doctorId: req.user._id }) // Filter by activeDoctorId
+      .populate("serviceId", "treatmentName specialty")
+      .populate("doctorId", "name specialization")
+      .exec();
+
+    // Sort appointments by appointmentDate, then by time (PM first, then AM)
+    const sortedAppointments = appointments
+      .map((appointment) => {
+        const [hour, minutePart] = appointment.appointmentTime.split(":");
+        const [minute, period] = minutePart.split(" ");
+        const hour24 = period === "pm" ? (parseInt(hour) % 12) + 12 : parseInt(hour) % 12;
+        const timeInMinutes = hour24 * 60 + parseInt(minute); // Convert to minutes for sorting
+
+        return {
+          ...appointment.toObject(),
+          appointmentTimeInMinutes: timeInMinutes,
+          period: period.toLowerCase(), // store 'am' or 'pm' as lowercase
+        };
+      })
+      .sort((a, b) => {
+        if (a.appointmentDate === b.appointmentDate) {
+          if (a.period === b.period) {
+            return a.appointmentTimeInMinutes - b.appointmentTimeInMinutes;
+          }
+          return a.period === "pm" ? -1 : 1; // PM comes before AM
+        }
+        return new Date(b.appointmentDate) - new Date(a.appointmentDate); // Sort by appointment date
+      });
+
+    // Filter appointments to only include completed ones
+    const completedAppointments = sortedAppointments.filter((appointment) => appointment.status === "completed");
+
+    // Determine if we have more than the limit number of completed appointments
+    const hasMore = completedAppointments.length > limit;
+
+    // Apply the limit to the completed appointments
+    const limitedCompletedAppointments = completedAppointments.slice(0, limit);
+
+    // Fetch the medical history, including the patientTreatmentId and appointmentId
+    const medicalHistory = await Promise.all(
+      limitedCompletedAppointments.map(async (appointment) => {
+        let treatmentNameOrDisease = appointment.serviceId.treatmentName;
+        let patientTreatmentId = null; // Initialize with null
+
+        const patientTreatment = await PatientTreatment.findOne({ appointmentId: appointment._id });
+
+        if (patientTreatment) {
+          treatmentNameOrDisease = patientTreatment.diseaseName || appointment.serviceId.treatmentName;
+          patientTreatmentId = patientTreatment._id; // Include patientTreatmentId
+        }
+
+        // Return the appointment details along with treatment data
+        return {
+          appointmentId: appointment._id, // Add appointmentId here
+          appointmentNumber: appointment.appointmentNumber,
+          appointmentStatus: appointment.status,
+          treatmentNameOrDisease,
+          appointmentDate: appointment.appointmentDate,
+          appointmentTime: appointment.appointmentTime,
+          patientTreatmentId, // Add the treatment ID if available
+        };
+      })
+    );
+
+    return res.status(200).json({
+      status: true,
+      patient: {
+        userId: patient.userId,
+        transactionId: patient.transactionId,
+        appointmentId: patient.appointmentId,
+        medicalHistory, // Only completed appointments are included
+        hasMore, // Reflects if there are more completed appointments
+      },
+    });
+  } catch (error) {
+    console.log(error);
+    return res.status(500).json({ status: false, message: "Patient server error" });
+  }
+});
