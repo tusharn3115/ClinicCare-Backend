@@ -167,11 +167,10 @@ export const verifyPaymentApi = async (req, res) => {
     };
 
     if (response.data.success) {
-      // If payment successful, create new appointment and save data
       const appointment = new Appointment({
         ...tempAppointment.toObject(),
         paymentStatus: "completed",
-        appointmentNumber, // Store the generated appointment number in the appointment
+        appointmentNumber,
       });
       await appointment.save();
 
@@ -187,25 +186,20 @@ export const verifyPaymentApi = async (req, res) => {
       const transaction = await new Transaction(transactionData).save();
       const doctorData = await Doctor.findById(tempAppointment.doctorId);
 
-      // Modify Patient creation to include transactionId reference
       const patient = new Patient({
         userId,
         appointmentId: appointment._id,
-        transactionId: transaction._id, // Store the transaction reference
+        transactionId: transaction._id, 
       });
       await patient.save();
 
-      // Fetch clinic details and send email
       const clinicData = await Clinic.findById(clinicId);
       const emailContent = appointmentConfirmationTemplate(tempAppointment, userData.name, appointmentNumber, clinicData, doctorData._id, doctorData.name, merchantTransactionId);
       await sendEmail(userData.email, "Appointment Booked - Clinic Care", emailContent);
-      // Clean up temporary appointment
       await AppointmentTemp.findByIdAndDelete(appointmentId);
-      // Redirect to success URL
       const successUrl = `${frontendUrl}/user/payment-status-success/${merchantTransactionId}`;
       return res.redirect(successUrl);
     } else {
-      // If payment failed, save failed transaction details
       transactionData.paymentInfo = [
         {
           status: "failed",

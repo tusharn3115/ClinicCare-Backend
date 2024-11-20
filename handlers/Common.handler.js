@@ -69,7 +69,7 @@ export const createPaymentSendApi = async (res, appointment, platformFee) => {
       name: user.name,
       email: user.email,
       amount: moneyAmount,
-      redirectUrl: `${backendUrl}/api/v1/transaction/verify-payment/${transactionId}/${appointmentId}`,
+      redirectUrl: `${backendUrl}/api/v1/transaction/verify-payment/${transactionId}/${appointmentId}?status=completed`,
       redirectMode: "POST",
       mobileNumber: user.mobile,
       paymentInstrument: {
