@@ -75,7 +75,7 @@ export const createPaymentSendApi = async (res, appointment, platformFee) => {
       paymentInstrument: {
         type: "PAY_PAGE",
       },
-    };F
+    };
 
     const keyIndex = 1;
     const payload = JSON.stringify(dataPayload);
