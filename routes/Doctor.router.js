@@ -5,6 +5,7 @@ import {
   addClinicGeneralDetailsApi,
   addClinicWorkingDaysDetailsApi,
   addDoctorServiceApi,
+  bookPatientAppointmentTempApi,
   clinicMySearchApi,
   deleteClinicApi,
   deleteClinicPhotoApi,
@@ -49,6 +50,8 @@ import {
   processAppointmentValidator,
   serviceValidator,
 } from "../validators/Doctor.validator.js";
+
+import { userAppointmentPatientTempValidation } from "../validators/Appointment.validator.js";
 import { upload } from "../middlewares/multer.middleware.js";
 import { uploadMultiple } from "../middlewares/multerMultiple.middleware.js";
 const router = Router();
@@ -215,5 +218,22 @@ router.route("/transaction/get-my-all-transaction/:transactionId").get(DoctorVer
 // Patient
 router.route("/patient/search-user").get(DoctorVerifyMiddleware, searchUserInDoctorApi);
 router.route("/patient/get-patient-details/:userId").get(DoctorVerifyMiddleware, getPatientDetailsApi);
+// Book temp Patient Appointment
+router.route("/patient/book-patient-appointment-temp").post(
+  userAppointmentPatientTempValidation,
+  (req, res, next) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      // Return only the first error message
+      return res.status(400).json({
+        success: false,
+        message: errors.array()[0].msg,
+      });
+    }
+    next();
+  },
+  DoctorVerifyMiddleware,
+  bookPatientAppointmentTempApi
+);
 
 export default router;

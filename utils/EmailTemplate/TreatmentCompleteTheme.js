@@ -448,3 +448,143 @@ export const appointmentRejectTemplate = (data) => {
         </html>
     `;
 };
+
+
+
+
+
+export const sendPaymentUrlTemplate = (data) => {
+  const appointment = data.AppData;
+  const doctor = data.AppData.doctorId;
+
+  const emailTemplate = `
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <style>
+          body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f7fa;
+            margin: 0;
+            padding: 0;
+          }
+          .container {
+            background-color: #ffffff;
+            margin: 0 auto;
+            padding: 40px 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            max-width: 600px;
+            text-align: center;
+          }
+          h1 {
+            color: #27ae60;
+            font-size: 28px;
+            margin-bottom: 20px;
+            font-weight: bold;
+          }
+          p {
+            color: #666666;
+            font-size: 16px;
+            margin-bottom: 20px;
+            line-height: 1.5;
+          }
+          .button {
+            display: inline-block;
+            padding: 12px 24px;
+            font-size: 16px;
+            color: #ffffff;
+            background-color: #27ae60;
+            border-radius: 4px;
+            text-decoration: none;
+            margin-top: 20px;
+            transition: background-color 0.3s;
+          }
+          .button:hover {
+            background-color: #2ecc71;
+          }
+          .footer {
+            margin-top: 20px;
+            font-size: 14px;
+            color: #aaaaaa;
+          }
+          table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+          }
+          table, th, td {
+            border: 1px solid #dddddd;
+            text-align: left;
+            padding: 8px;
+          }
+          th {
+            background-color: #f8f9fa;
+          }
+          .section-title {
+            background-color: #27ae60;
+            color: #ffffff;
+            padding: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            margin-top: 30px;
+            text-align: left;
+          }
+          .thanks-message {
+            margin-top: 40px;
+            font-size: 18px;
+            color: #27ae60;
+            font-weight: bold;
+            text-align: center;
+            padding: 10px 0;
+          }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <h1>Appointment Booking Confirmation</h1>
+          <p>Hello ${data.treatment.userId.name},</p>
+          <p>Your appointment with Dr. ${doctor.name} has been successfully booked. Please find the payment details below to confirm your appointment.</p>
+
+          <div class="section-title">Appointment Details</div>
+          <table>
+            <tr>
+              <th>Service</th>
+              <td>${appointment.service.treatmentName || "N/A"}</td>
+            </tr>
+            <tr>
+              <th>Doctor</th>
+              <td>${doctor.name || "N/A"}</td>
+            </tr>
+            <tr>
+              <th>Clinic</th>
+              <td>${appointment.clinicName || "N/A"}</td>
+            </tr>
+            <tr>
+              <th>Fees</th>
+              <td>₹${appointment.service.fees || 0}</td>
+            </tr>
+            <tr>
+              <th>Platform Fee</th>
+              <td>₹${appointment.service.platformFee || 0}</td>
+            </tr>
+            <tr>
+              <th>Total</th>
+              <td>₹${(appointment.service.fees + appointment.service.platformFee) || 0}</td>
+            </tr>
+          </table>
+
+          <p>Please pay the amount for the fees so that Dr. ${doctor.name} can provide you with the necessary medication.</p>
+
+          <a href="${data.paymentUrl}" class="button">Pay Now</a>
+
+          <div class="footer">
+            <p>If you do not belong to this booking, please ignore this email.</p>
+          </div>
+        </div>
+      </body>
+    </html>
+  `;
+
+  return emailTemplate;
+};

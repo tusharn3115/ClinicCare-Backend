@@ -7,8 +7,10 @@ import User from "../models/User.model.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { uploadOnCloudinary } from "../utils/Cloudinary.js";
 import { v2 as cloudinary } from "cloudinary";
+
 import crypto from "crypto";
 import axios from "axios";
+
 import { sendEmail } from "../utils/SendEmail.js";
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -20,6 +22,8 @@ import moment from "moment-timezone";
 import Patient from "../models/Patient.model.js";
 import { appointmentCompletedTemplate, appointmentRejectTemplate } from "../utils/EmailTemplate/TreatmentCompleteTheme.js";
 import PlatformFee from "../models/PlatformFee.model.js";
+import AppointmentTemp from "../models/AppointmentTemp.model.js";
+import { createPaymentSendApi } from "../handlers/Common.handler.js";
 
 const getPublicIdFromUrl = (url) => {
   const urlParts = url.split("/");
@@ -2773,7 +2777,7 @@ export const searchUserInDoctorApi = asyncHandler(async (req, res) => {
 
 export const getPatientDetailsApi = asyncHandler(async (req, res) => {
   try {
-    const { userId } = req.params; 
+    const { userId } = req.params;
     const doctorId = req.user._id;
 
     // Fetch user details
@@ -2783,11 +2787,11 @@ export const getPatientDetailsApi = asyncHandler(async (req, res) => {
       return res.status(404).json({ message: "User not found" });
     }
 
-    const userTimeZone = 'Asia/Kolkata'; 
+    const userTimeZone = "Asia/Kolkata";
 
-    const age = moment.tz(userData.dob, userTimeZone).fromNow(true).split(' ')[0]; 
+    const age = moment.tz(userData.dob, userTimeZone).fromNow(true).split(" ")[0];
 
-    const serviceData = await Service.find({ doctorId }).select("treatmentName _id fees");
+    const serviceData = await Service.find({ doctorId }).select("treatmentName _id fees clinicId");
 
     if (!serviceData) {
       return res.status(404).json({ message: "Service d ata not found" });
@@ -2808,10 +2812,10 @@ export const getPatientDetailsApi = asyncHandler(async (req, res) => {
     res.json({
       status: true,
       data: {
-        userData: { age, ...userData.toObject() }, // Add age and user data
-        platformFee: platformFee, // Platform fee data
-        clinicData: clinicData, // Clinic data
-        serviceData: serviceData, // Service data
+        userData: { age, ...userData.toObject() },
+        platformFee: platformFee,
+        clinicData: clinicData,
+        serviceData: serviceData,
       },
     });
   } catch (error) {
@@ -2819,3 +2823,175 @@ export const getPatientDetailsApi = asyncHandler(async (req, res) => {
     res.status(500).json({ message: "Server error" });
   }
 });
+
+// Book Patient Appointment and send link
+
+const convertToISTDate = (appointmentDate, appointmentTime) => {
+  const dateParts = appointmentDate.split("-"); // Split the appointmentDate into [year, month, day]
+  const [time, modifier] = appointmentTime.split(" "); // Split the time and AM/PM modifier
+  let [hours, minutes] = time.split(":").map(Number); // Extract hours and minutes from the time
+
+  // Adjust the time based on AM/PM
+  if (modifier === "PM" && hours !== 12) hours += 12; // Convert PM times to 24-hour format
+  if (modifier === "AM" && hours === 12) hours = 0; // Convert 12 AM to 00 hours (midnight)
+
+  // Create a Date object in UTC (will be adjusted later)
+  let appointmentDateTime = new Date(
+    Date.UTC(
+      dateParts[0], // Year
+      dateParts[1] - 1, // Month (0-based)
+      dateParts[2], // Day
+      hours, // Hour (in 24-hour format)
+      minutes // Minute
+    )
+  );
+
+  // Convert UTC time to IST (UTC +5:30)
+  const IST_OFFSET = 5.5 * 60 * 60 * 1000; // 5 hours 30 minutes in milliseconds
+  appointmentDateTime = new Date(appointmentDateTime.getTime() + IST_OFFSET);
+
+  return appointmentDateTime;
+};
+
+
+
+// payment link method
+
+
+
+export const bookPatientAppointmentTempApi = async (req, res) => {
+  const { appointmentData, appointmentTime, serviceId, userId } = req.body;
+  let selectedDate = appointmentData;
+  let selectedTime = appointmentTime;
+  let doctorId = req.user._id;
+  if (!selectedDate || !selectedTime || !serviceId || !userId) {
+    return res.status(400).json({ status: false, error: "Missing required fields" });
+  }
+
+  try {
+    const service = await Service.findById(serviceId);
+    if (!service) {
+      return res.status(404).json({ status: false, error: "Service not found" });
+    }
+    if (!service.doctorId.equals(doctorId)) {
+      return res.status(404).json({ status: false, error: "You don't have permission to add this service." });
+    }
+
+    const { clinicId, duration, limit } = service;
+
+    const bookingLimit = limit || 3;
+
+    const clinic = await Clinic.findById(clinicId);
+    if (!clinic) {
+      return res.status(404).json({ status: false, error: "Clinic not found" });
+    }
+
+    const doctor = await Doctor.findById(doctorId);
+    if (!doctor) {
+      return res.status(404).json({ status: false, error: "Doctor not found" });
+    }
+
+    const platformFeeData = await PlatformFee.findOne().sort({ createdAt: -1 }).limit(1);
+    if (!platformFeeData) {
+      return res.status(404).json({ status: false, error: "Platform fee not found" });
+    }
+    const platformFee = platformFeeData.fees;
+
+    const dateObj = new Date(selectedDate);
+    const dayOfWeek = dateObj.toLocaleString("en-US", { weekday: "long" }).toLowerCase();
+    const clinicDay = clinic.day.find((day) => day.name.toLowerCase() === dayOfWeek);
+
+    if (!clinicDay || clinicDay.status !== "open") {
+      return res.status(400).json({ status: false, message: "Clinic is closed on the selected date" });
+    }
+
+    const startTime = new Date(`${selectedDate} ${clinicDay.openingTime}`);
+    const endTime = new Date(`${selectedDate} ${clinicDay.closingTime}`);
+    const appointmentTime = new Date(`${selectedDate} ${selectedTime.toLowerCase()}`);
+
+    if (appointmentTime < startTime || appointmentTime > endTime) {
+      return res.status(400).json({ status: false, message: "Selected time is outside clinic's operating hours" });
+    }
+
+    const isToday = new Date(selectedDate).toDateString() === new Date().toDateString();
+    if (isToday && appointmentTime < new Date()) {
+      return res.status(400).json({ status: false, message: "Selected time is in the past" });
+    }
+
+    const existingAppointments = await Appointment.find({
+      clinicId,
+      serviceId,
+      appointmentDate: selectedDate,
+      appointmentTime: selectedTime.toLowerCase(),
+    });
+
+    const appointmentCheck = await Appointment.findOne({
+      clinicId,
+      serviceId,
+      userId,
+      appointmentDate: selectedDate,
+      appointmentTime: selectedTime.toLowerCase(),
+    });
+    if (appointmentCheck) {
+      return res.status(400).json({ status: false, message: "This service is already booked for this date and time by you" });
+    }
+    if (existingAppointments.length >= bookingLimit) {
+      return res.status(400).json({ status: false, message: `Time slot is fully booked. Limit of ${bookingLimit} reached` });
+    }
+
+    const existingAppointment = await AppointmentTemp.findOne({ userId });
+
+    const appointmentTimeFormat = convertToISTDate(selectedDate, selectedTime);
+
+    if (existingAppointment) {
+      existingAppointment.clinicId = clinicId;
+      existingAppointment.doctorId = doctorId;
+      existingAppointment.serviceId = serviceId;
+      existingAppointment.service = {
+        treatmentName: service.treatmentName,
+        fees: service.fees,
+        duration: service.duration,
+        specialty: service.specialty,
+        platformFee,
+      };
+      existingAppointment.appointmentDate = selectedDate;
+      existingAppointment.appointmentTime = selectedTime.toLowerCase();
+      existingAppointment.appointmentDuration = duration;
+      existingAppointment.status = "pending";
+      existingAppointment.appointmentTimeFormat = appointmentTimeFormat;
+
+      await existingAppointment.save();
+
+      // Now initiate the payment after updating the appointment
+      return createPaymentSendApi(res, existingAppointment, platformFee);
+    } else {
+      const newAppointment = new AppointmentTemp({
+        userId,
+        clinicId,
+        doctorId,
+        serviceId,
+        service: {
+          treatmentName: service.treatmentName,
+          fees: service.fees,
+          duration: service.duration,
+          specialty: service.specialty,
+          platformFee,
+        },
+        appointmentDate: selectedDate,
+        appointmentTime: selectedTime.toLowerCase(),
+        appointmentDuration: duration,
+        status: "pending",
+        appointmentTimeFormat,
+      });
+
+      await newAppointment.save();
+
+      // Now initiate the payment after creating the new appointment
+      return createPaymentSendApi(res, newAppointment, platformFee);
+    }
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ status: false, message: "An error occurred while booking the appointment" });
+  }
+};
+

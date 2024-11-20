@@ -10,6 +10,8 @@ import { sendEmail } from "../utils/SendEmail.js";
 import { appointmentConfirmationTemplate, transactionFailedTemplate } from "../utils/EmailTemplate/OtpTemplateTheme.js";
 import Clinic from "../models/Clinic.model.js";
 import Doctor from "../models/Doctor.model.js";
+
+
 export const createPaymentApi = async (req, res) => {
   let saltKey = process.env.PHONE_PAY_SALT_KEY;
   let merchant_id = process.env.PHONE_PAY_MERCHANT_ID;
