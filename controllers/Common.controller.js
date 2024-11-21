@@ -1571,7 +1571,6 @@ export const findNearbyClinicsApi = asyncHandler(async (req, res) => {
       });
     }
 
-    // Fetch all clinics and populate doctor details
     const clinics = await Clinic.find().select("lat long name address doctorId _id day clinicPhotos").populate("doctorId", "name");
 
     const today = moment().tz("Asia/Kolkata").format("dddd"); // Get today's day name
@@ -1615,7 +1614,6 @@ export const findNearbyClinicsApi = asyncHandler(async (req, res) => {
       };
     });
 
-    // Sort and limit the clinics by distance
     formattedClinics.sort((a, b) => {
       const distA = haversine(latitude, longitude, a.lat, a.long);
       const distB = haversine(latitude, longitude, b.lat, b.long);

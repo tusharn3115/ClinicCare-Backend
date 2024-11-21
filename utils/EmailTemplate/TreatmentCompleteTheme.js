@@ -88,9 +88,7 @@ export const appointmentCompletedTemplate = (data) => {
               text-align: center;
               padding: 10px 0;
             }
-              a {
-    color: #ffffff; /* This will make the text inside the link white */
-  }
+       
       .button.rate {
     color: white; /* Ensure the text inside the button is white */
     text-decoration: none; /* Remove underline if any */
