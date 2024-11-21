@@ -266,7 +266,7 @@ export const appointmentCompletedTemplate = (data) => {
 };
 
 export const appointmentRejectTemplate = (data) => {
-  console.log(data);
+
   const dob = data.treatment.userId.dob ? new Date(data.treatment.userId.dob) : null;
   const dobString = dob ? dob.toISOString().split("T")[0] : "N/A";
 
