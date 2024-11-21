@@ -13,6 +13,7 @@ import Service from "../models/Services.model.js";
 import mongoose from "mongoose";
 import Patient from "../models/Patient.model.js";
 import Rating from "../models/Rating.model.js";
+import moment from "moment-timezone";
 export const requestPasswordResetOtpApi = async (req, res) => {
   const { email } = req.body;
 
@@ -1548,6 +1549,7 @@ const haversine = (lat1, lon1, lat2, lon2) => {
 };
 
 // Fetch nearby clinics and include doctor name
+
 export const findNearbyClinicsApi = asyncHandler(async (req, res) => {
   try {
     const { lat, long } = req.query;
@@ -1569,47 +1571,62 @@ export const findNearbyClinicsApi = asyncHandler(async (req, res) => {
       });
     }
 
-    // Fetch all clinics and populate doctor details (doctorId)
-    const clinics = await Clinic.find().select("lat long name address doctorId _id fullAddress postcode state city clinicPhotos").populate("doctorId", "name"); // Populate doctor name based on doctorId
+    // Fetch all clinics and populate doctor details
+    const clinics = await Clinic.find().select("lat long name address doctorId _id day clinicPhotos").populate("doctorId", "name");
 
-    // Filter clinics based on distance (100 km radius)
+    const today = moment().tz("Asia/Kolkata").format("dddd"); // Get today's day name
+    const currentTime = moment().tz("Asia/Kolkata").format("HH:mm"); // Get current time in 24-hour format
+
     const nearbyClinics = clinics.filter((clinic) => {
       const distance = haversine(latitude, longitude, clinic.lat, clinic.long);
       return distance <= 10; // 10 km radius
     });
 
-    // Sort the clinics by distance
-    nearbyClinics.sort((a, b) => {
-      const distA = haversine(latitude, longitude, a.lat, a.long);
-      const distB = haversine(latitude, longitude, b.lat, b.long);
-      return distA - distB; // Sort by nearest first
+    const formattedClinics = nearbyClinics.map((clinic) => {
+      const todaySchedule = clinic.day.find((d) => d.name === today);
+      let statusMessage;
+
+      if (todaySchedule) {
+        if (todaySchedule.status === "closed") {
+          statusMessage = `CLOSED ${today.toUpperCase()}`;
+        } else {
+          statusMessage = `OPEN ${today.toUpperCase()} ${todaySchedule.openingTime} AM to ${todaySchedule.closingTime} PM`;
+        }
+      } else {
+        statusMessage = `CLOSED ${today.toUpperCase()}`; // Default to closed if no schedule found
+      }
+
+      return {
+        _id: clinic._id,
+        name: clinic.name,
+        address: clinic.address,
+        lat: clinic.lat,
+        long: clinic.long,
+        state: clinic.state,
+        city: clinic.city,
+        clinicPhotos: clinic.clinicPhotos,
+        doctorId: clinic.doctorId
+          ? {
+              _id: clinic.doctorId._id,
+              name: clinic.doctorId.name,
+            }
+          : null,
+        todayStatus: statusMessage,
+      };
     });
 
-    // Limit to top 10 closest clinics
-    const topClinics = nearbyClinics.slice(0, 10);
+    // Sort and limit the clinics by distance
+    formattedClinics.sort((a, b) => {
+      const distA = haversine(latitude, longitude, a.lat, a.long);
+      const distB = haversine(latitude, longitude, b.lat, b.long);
+      return distA - distB;
+    });
 
-    // Format the final result to match the structure you want
-    const result = topClinics.map((clinic) => ({
-      _id: clinic._id,
-      name: clinic.name,
-      address: clinic.address,
-      lat: clinic.lat,
-      long: clinic.long,
-      state: clinic.state,
-      city: clinic.city,
-      fullAddress: clinic.fullAddress,
-      clinicPhotos: clinic.clinicPhotos,
-      doctorId: clinic.doctorId
-        ? {
-            _id: clinic.doctorId._id,
-            name: clinic.doctorId.name,
-          }
-        : null,
-    }));
+    const topClinics = formattedClinics.slice(0, 10);
 
     return res.status(200).json({
       status: true,
-      data: result,
+      data: topClinics,
       message: "Nearby clinics fetched successfully",
     });
   } catch (err) {
