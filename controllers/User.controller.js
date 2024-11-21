@@ -477,13 +477,12 @@ export const getTodayAppointmentsActiveUserApi = asyncHandler(async (req, res) =
       });
     }
 
-
     const appointmentIds = appointments.map((appointment) => appointment._id);
 
     const transactions = await Transaction.find({
       appointmentId: { $in: appointmentIds },
     }).select("txnId appointmentId");
-    console.log(transactions)
+    console.log(transactions);
 
     const transactionMap = new Map();
     transactions.forEach((txn) => {
@@ -618,7 +617,7 @@ export const downloadReportPdfDataApi = asyncHandler(async (req, res) => {
       clinic: {
         name: treatment.clinicId.name,
         address: treatment.clinicId.address,
-        pincode: treatment.clinicId.postcode,
+        pincode: treatment.clinicId.fullAddress.postcode,
       },
       appointment: {
         appointmentNumber: treatment.appointmentId?.appointmentNumber || "N/A", // Ensure optional chaining to avoid errors
