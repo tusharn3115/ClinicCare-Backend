@@ -1513,3 +1513,115 @@ export const searchDoctorRatingsAllApi = asyncHandler(async (req, res) => {
     });
   }
 });
+
+// find nearby clinic
+export const findAllClinicInMapApi = asyncHandler(async (req, res) => {
+  try {
+    const clinics = await Clinic.find()
+      .select("lat long name address doctorId _id fullAddress postcode state city clinicPhotos") // Specify the fields you need
+      .populate("doctorId", "name")
+      .exec();
+    return res.status(200).json({
+      status: true,
+      data: clinics,
+      message: "clinic data fetch successfully",
+    });
+  } catch (err) {
+    console.error("Error fetching clinics:", err);
+    return res.status(500).json({
+      status: false,
+      message: "Internal server error",
+    });
+  }
+});
+
+const haversine = (lat1, lon1, lat2, lon2) => {
+  const toRad = (value) => (value * Math.PI) / 180; // Convert degrees to radians
+
+  const R = 6371; // Earth's radius in kilometers
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) *
+      Math.cos(toRad(lat2)) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  const distance = R * c; // Distance in kilometers
+  return distance;
+};
+
+// Fetch nearby clinics and include doctor name
+export const findNearbyClinicsApi = asyncHandler(async (req, res) => {
+  try {
+    const { lat, long } = req.query;
+
+    if (!lat || !long) {
+      return res.status(400).json({
+        status: false,
+        message: "Latitude and longitude are required",
+      });
+    }
+
+    const latitude = parseFloat(lat);
+    const longitude = parseFloat(long);
+
+    if (isNaN(latitude) || isNaN(longitude)) {
+      return res.status(400).json({
+        status: false,
+        message: "Invalid latitude or longitude",
+      });
+    }
+
+    // Fetch all clinics and populate doctor details (doctorId)
+    const clinics = await Clinic.find()
+      .select("lat long name address doctorId _id fullAddress postcode state city clinicPhotos")
+      .populate("doctorId", "name"); // Populate doctor name based on doctorId
+
+    // Filter clinics based on distance (100 km radius)
+    const nearbyClinics = clinics.filter((clinic) => {
+      const distance = haversine(latitude, longitude, clinic.lat, clinic.long);
+      return distance <= 5; // 5 km radius
+    });
+
+    // Sort the clinics by distance
+    nearbyClinics.sort((a, b) => {
+      const distA = haversine(latitude, longitude, a.lat, a.long);
+      const distB = haversine(latitude, longitude, b.lat, b.long);
+      return distA - distB; // Sort by nearest first
+    });
+
+    // Limit to top 10 closest clinics
+    const topClinics = nearbyClinics.slice(0, 10);
+
+    // Format the final result to match the structure you want
+    const result = topClinics.map(clinic => ({
+      _id: clinic._id,
+      name: clinic.name,
+      address: clinic.address,
+      lat: clinic.lat,
+      long: clinic.long,
+      state: clinic.state,
+      city: clinic.city,
+      fullAddress: clinic.fullAddress,
+      clinicPhotos: clinic.clinicPhotos,
+      doctorId: clinic.doctorId ? {
+        _id: clinic.doctorId._id,
+        name: clinic.doctorId.name
+      } : null
+    }));
+
+    return res.status(200).json({
+      status: true,
+      data: result,
+      message: "Nearby clinics fetched successfully",
+    });
+  } catch (err) {
+    console.error("Error fetching nearby clinics:", err);
+    return res.status(500).json({
+      status: false,
+      message: "Internal server error",
+    });
+  }
+});

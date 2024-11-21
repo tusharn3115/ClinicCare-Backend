@@ -2,6 +2,8 @@ import { Router } from "express";
 import { validationResult } from "express-validator";
 import { forgetPasswordRequestOtp, loginOtpVerifyValidation, loginValidation, OtpVerificationValidation } from "../validators/Common.validator.js";
 import {
+  findAllClinicInMapApi,
+  findNearbyClinicsApi,
   getClinicDetailsByIdApi,
   getDoctorRatingsAllApi,
   getDoctorRatingsAllSortedApi,
@@ -82,5 +84,9 @@ router.route("/get-platform-stats").get(getTotalPlatformStatsApi);
 router.route("/get-rating-doctor-all/:doctorId").get(getDoctorRatingsAllApi);
 router.route("/get-rating-doctor-sortBy/:doctorId").get(getDoctorRatingsAllSortedApi);
 router.route("/search-rating-doctor/:doctorId").get(searchDoctorRatingsAllApi);
+
+// find near by clinic
+router.route("/all-clinic-in-map").get(findAllClinicInMapApi);
+router.route("/near-by-clinic").get(findNearbyClinicsApi);
 
 export default router;
