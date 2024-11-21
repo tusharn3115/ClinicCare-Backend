@@ -1541,12 +1541,7 @@ const haversine = (lat1, lon1, lat2, lon2) => {
   const R = 6371; // Earth's radius in kilometers
   const dLat = toRad(lat2 - lat1);
   const dLon = toRad(lon2 - lon1);
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(toRad(lat1)) *
-      Math.cos(toRad(lat2)) *
-      Math.sin(dLon / 2) *
-      Math.sin(dLon / 2);
+  const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   const distance = R * c; // Distance in kilometers
   return distance;
@@ -1575,14 +1570,12 @@ export const findNearbyClinicsApi = asyncHandler(async (req, res) => {
     }
 
     // Fetch all clinics and populate doctor details (doctorId)
-    const clinics = await Clinic.find()
-      .select("lat long name address doctorId _id fullAddress postcode state city clinicPhotos")
-      .populate("doctorId", "name"); // Populate doctor name based on doctorId
+    const clinics = await Clinic.find().select("lat long name address doctorId _id fullAddress postcode state city clinicPhotos").populate("doctorId", "name"); // Populate doctor name based on doctorId
 
     // Filter clinics based on distance (100 km radius)
     const nearbyClinics = clinics.filter((clinic) => {
       const distance = haversine(latitude, longitude, clinic.lat, clinic.long);
-      return distance <= 5; // 5 km radius
+      return distance <= 10; // 10 km radius
     });
 
     // Sort the clinics by distance
@@ -1596,7 +1589,7 @@ export const findNearbyClinicsApi = asyncHandler(async (req, res) => {
     const topClinics = nearbyClinics.slice(0, 10);
 
     // Format the final result to match the structure you want
-    const result = topClinics.map(clinic => ({
+    const result = topClinics.map((clinic) => ({
       _id: clinic._id,
       name: clinic.name,
       address: clinic.address,
@@ -1606,10 +1599,12 @@ export const findNearbyClinicsApi = asyncHandler(async (req, res) => {
       city: clinic.city,
       fullAddress: clinic.fullAddress,
       clinicPhotos: clinic.clinicPhotos,
-      doctorId: clinic.doctorId ? {
-        _id: clinic.doctorId._id,
-        name: clinic.doctorId.name
-      } : null
+      doctorId: clinic.doctorId
+        ? {
+            _id: clinic.doctorId._id,
+            name: clinic.doctorId.name,
+          }
+        : null,
     }));
 
     return res.status(200).json({
