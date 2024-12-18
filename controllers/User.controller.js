@@ -92,7 +92,7 @@ export const userRegisterApi = asyncHandler(async (req, res) => {
 
     // Generate verification token using the method in the User model
     const verificationToken = user.generateVerificationToken();
-    const verificationLink = `${process.env.FRONTEND_URL}/api/v1/user/verify-user-email?token=${verificationToken}`;
+    const verificationLink = `https://cliniccarebackend.surajsingh.online/api/v1/user/verify-user-email?token=${verificationToken}`;
 
     // Prepare and send verification email
     const emailContent = userVerificationTemplate(data.name, verificationLink, verificationToken);
