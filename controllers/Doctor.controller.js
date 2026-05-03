@@ -256,25 +256,21 @@ export const uploadFilesDocumentApi = asyncHandler(async (req, res) => {
     // Handle file uploads concurrently (directly upload to Cloudinary)
     const uploadPromises = Object.keys(uploadedFiles).map(async (field) => {
       const fileUploads = uploadedFiles[field].map(async (file) => {
-        try {
-          const uploadResponse = await cloudinary.uploader.upload(file.path, {
-            resource_type: "auto",
-            folder: "clinicCare",
-          });
-
-          // Update corresponding field in updatedData
-          if (field === "profileUrl") {
-            updatedData.profileUrl = uploadResponse.secure_url;
-          } else if (field === "signatureUrl") {
-            updatedData.signatureUrl = uploadResponse.secure_url;
-          } else if (field === "licenseUrl") {
-            updatedData.licenseUrl = uploadResponse.secure_url;
-          } else if (field === "degreeUrl") {
-            updatedData.degreeUrl = uploadResponse.secure_url;
-          }
-        } catch (error) {
-          console.error("Error during Cloudinary upload: ", error);
+        const uploadResponse = await uploadOnCloudinary(file);
+        if (uploadResponse.statusCode !== 200 || !uploadResponse.data?.secure_url) {
+          console.error("Error during Cloudinary upload: ", uploadResponse.error);
           throw new Error("Failed to upload files.");
+        }
+
+        const secureUrl = uploadResponse.data.secure_url;
+        if (field === "profileUrl") {
+          updatedData.profileUrl = secureUrl;
+        } else if (field === "signatureUrl") {
+          updatedData.signatureUrl = secureUrl;
+        } else if (field === "licenseUrl") {
+          updatedData.licenseUrl = secureUrl;
+        } else if (field === "degreeUrl") {
+          updatedData.degreeUrl = secureUrl;
         }
       });
       return Promise.all(fileUploads); // Handle all uploads for this field
@@ -544,29 +540,25 @@ export const uploadClinicPhotosApi = asyncHandler(async (req, res) => {
 
     // Upload clinic photos to Cloudinary
     for (const file of clinicPhotosFiles) {
-      const uploadPromise = uploadOnCloudinary(file.path) // Upload directly from file
-        .then((uploadResponse) => {
-          if (uploadResponse.statusCode === 200) {
-            uploadedFiles.clinicPhotos.push(uploadResponse.data.secure_url); // Store URL
-            return uploadResponse.data.secure_url;
-          } else {
-            throw new Error(uploadResponse.message);
-          }
-        });
+      const uploadPromise = uploadOnCloudinary(file).then((uploadResponse) => {
+        if (uploadResponse.statusCode === 200) {
+          uploadedFiles.clinicPhotos.push(uploadResponse.data.secure_url);
+          return uploadResponse.data.secure_url;
+        }
+        throw new Error(uploadResponse.message);
+      });
       uploadPromises.push(uploadPromise);
     }
 
     // Upload work photos to Cloudinary
     for (const file of workPhotosFiles) {
-      const uploadPromise = uploadOnCloudinary(file.path) // Upload directly from file
-        .then((uploadResponse) => {
-          if (uploadResponse.statusCode === 200) {
-            uploadedFiles.workPhotos.push(uploadResponse.data.secure_url); // Store URL
-            return uploadResponse.data.secure_url; // Return the URL
-          } else {
-            throw new Error(uploadResponse.message);
-          }
-        });
+      const uploadPromise = uploadOnCloudinary(file).then((uploadResponse) => {
+        if (uploadResponse.statusCode === 200) {
+          uploadedFiles.workPhotos.push(uploadResponse.data.secure_url);
+          return uploadResponse.data.secure_url;
+        }
+        throw new Error(uploadResponse.message);
+      });
       uploadPromises.push(uploadPromise);
     }
 

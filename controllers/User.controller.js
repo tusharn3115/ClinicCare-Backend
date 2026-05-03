@@ -47,15 +47,10 @@ export const userRegisterApi = asyncHandler(async (req, res) => {
 
     // Upload profile image if provided
     if (req.file) {
-      // Directly upload to Cloudinary using the buffer
-      const uploadResponse = await cloudinary.uploader.upload(req.file.path, {
-        resource_type: "auto",
-        folder: "clinicCare",
-      });
+      const uploadResponse = await uploadOnCloudinary(req.file);
 
-      // Check if the upload was successful
-      if (uploadResponse) {
-        profileUrl = uploadResponse.secure_url; // Get the secure URL from the response
+      if (uploadResponse.statusCode === 200 && uploadResponse.data?.secure_url) {
+        profileUrl = uploadResponse.data.secure_url;
       } else {
         return res.status(500).json({
           success: false,
@@ -362,14 +357,10 @@ export const uploadUserProfileImageApi = asyncHandler(async (req, res) => {
     }
 
     // Upload the new profile image to Cloudinary
-    const profileImageFile = req.file; // Single file
+    const uploadResult = await uploadOnCloudinary(req.file);
 
-    const uploadResponse = await cloudinary.uploader.upload(profileImageFile.path, {
-      resource_type: "auto",
-      folder: "clinicCare",
-    });
-    if (uploadResponse.secure_url) {
-      const profileImageUrl = uploadResponse.secure_url;
+    if (uploadResult.statusCode === 200 && uploadResult.data?.secure_url) {
+      const profileImageUrl = uploadResult.data.secure_url;
 
       user.profileUrl = profileImageUrl;
 
