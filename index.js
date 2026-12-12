@@ -7,8 +7,8 @@ import { app } from "./app.js";
 const server = express();
 
 const corsOptions = {
-  origin: ["http://localhost:5173","https://cliniccare.surajsingh.online", "https://clinic-care-three.vercel.app"],
-  credentials: true, 
+  origin: ["http://localhost:5173", "https://cliniccare.surajsingh.online", "https://clinic-care-three.vercel.app"],
+  credentials: true,
 };
 
 server.use(cors(corsOptions));

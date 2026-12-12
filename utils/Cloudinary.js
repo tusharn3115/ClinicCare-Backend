@@ -1,10 +1,17 @@
 import { v2 as cloudinary } from "cloudinary";
 
-cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-  api_key: process.env.CLOUDINARY_API_KEY,
-  api_secret: process.env.CLOUDINARY_API_SECRET,
-});
+let configured = false;
+
+const ensureConfig = () => {
+  if (!configured) {
+    cloudinary.config({
+      cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+      api_key: process.env.CLOUDINARY_API_KEY,
+      api_secret: process.env.CLOUDINARY_API_SECRET,
+    });
+    configured = true;
+  }
+};
 
 const streamUpload = (buffer, options) =>
   new Promise((resolve, reject) => {
@@ -17,6 +24,7 @@ const streamUpload = (buffer, options) =>
 
 // Accepts a multer file object (with .buffer) OR a raw Buffer.
 export const uploadOnCloudinary = async (file) => {
+  ensureConfig();
   const buffer = Buffer.isBuffer(file) ? file : file?.buffer;
 
   if (!buffer) {
@@ -37,3 +45,8 @@ export const uploadOnCloudinary = async (file) => {
 };
 
 export const uploadImageToCloudinary = uploadOnCloudinary;
+
+export const getCloudinary = () => {
+  ensureConfig();
+  return cloudinary;
+};

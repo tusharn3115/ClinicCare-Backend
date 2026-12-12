@@ -392,7 +392,7 @@ export const searchOurDoctorApi = asyncHandler(async (req, res) => {
       })
       .populate({
         path: "doctorId",
-        select: "name specialization experience profileUrl highlights hobbies", // Doctor info including highlights and hobbies
+        select: "name specialization experience profileUrl highlights hobbies degree", // Doctor info including degree
       })
       .limit(search ? 0 : 20) // Limit to 20 records if no search term is provided
       .exec();
@@ -461,27 +461,29 @@ export const searchOurDoctorApi = asyncHandler(async (req, res) => {
         message: "20 Random services retrieved successfully.",
         data: services.map((service) => ({
           serviceId: service._id, // Add serviceId here
-          _id: service.doctorId._id,
+          _id: service.doctorId?._id,
           treatmentName: service.treatmentName,
           specialty: service.specialty,
+          fees: service.fees,
           clinicInfo: [
             {
-              name: service.clinicId.name,
-              address: service.clinicId.address,
-              state: service.clinicId.state,
-              city: service.clinicId.city,
-              country: service.clinicId.country,
+              name: service.clinicId?.name,
+              address: service.clinicId?.address,
+              state: service.clinicId?.state,
+              city: service.clinicId?.city,
+              country: service.clinicId?.country,
             },
           ],
           doctorInfo: {
-            name: service.doctorId.name,
-            highlights: service.doctorId.highlights,
-            hobbies: service.doctorId.hobbies,
-            experience: service.doctorId.experience,
-            specialization: service.doctorId.specialization,
-            profileUrl: service.doctorId.profileUrl,
+            name: service.doctorId?.name,
+            degree: service.doctorId?.degree,
+            highlights: service.doctorId?.highlights,
+            hobbies: service.doctorId?.hobbies,
+            experience: service.doctorId?.experience,
+            specialization: service.doctorId?.specialization,
+            profileUrl: service.doctorId?.profileUrl,
           },
-          avgRating: ratingMap[service.doctorId._id.toString()] || 5, // Include average rating
+          avgRating: service.doctorId?._id ? (ratingMap[service.doctorId._id.toString()] || 5) : 5, // Include average rating
         })),
       });
     }
@@ -501,25 +503,27 @@ export const searchOurDoctorApi = asyncHandler(async (req, res) => {
       message: "Services retrieved successfully.",
       data: filteredServices.map((service) => ({
         serviceId: service._id, // Add serviceId here
-        _id: service.doctorId._id,
+        _id: service.doctorId?._id,
         treatmentName: service.treatmentName,
         specialty: service.specialty,
+        fees: service.fees,
         clinicInfo: [
           {
-            name: service.clinicId.name,
-            address: service.clinicId.address,
-            state: service.clinicId.state,
-            city: service.clinicId.city,
-            country: service.clinicId.country,
+            name: service.clinicId?.name,
+            address: service.clinicId?.address,
+            state: service.clinicId?.state,
+            city: service.clinicId?.city,
+            country: service.clinicId?.country,
           },
         ],
         doctorInfo: {
-          name: service.doctorId.name,
-          highlights: service.doctorId.highlights,
-          hobbies: service.doctorId.hobbies,
-          experience: service.doctorId.experience,
-          specialization: service.doctorId.specialization,
-          profileUrl: service.doctorId.profileUrl,
+          name: service.doctorId?.name,
+          degree: service.doctorId?.degree,
+          highlights: service.doctorId?.highlights,
+          hobbies: service.doctorId?.hobbies,
+          experience: service.doctorId?.experience,
+          specialization: service.doctorId?.specialization,
+          profileUrl: service.doctorId?.profileUrl,
         },
         avgRating: service.avgRating, // Include average rating
       })),
@@ -1292,12 +1296,13 @@ export const getClinicDetailsByIdApi = asyncHandler(async (req, res) => {
         pincode: clinic.fullAddress?.postcode, // Assuming postcode is in fullAddress
       },
       doctor: {
+        _id: doctor._id,
         name: doctor.name,
         highlights: doctor.highlights,
         profileUrl: doctor.profileUrl,
         experience: doctor.experience,
         specialization: doctor.specialization,
-        degree: doctor.degree, // Added degree here
+        degree: doctor.degree,
       },
       services: services.map((service) => ({
         serviceId: service._id,

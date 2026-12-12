@@ -2,7 +2,7 @@ import User from "../models/User.model.js";
 import Doctor from "../models/Doctor.model.js";
 import { adminLoginOtpSendTemplate, forgotPasswordOtpTemplate, loginOtpTemplate, passwordChangeConfirmationTemplate } from "../utils/EmailTemplate/OtpTemplateTheme.js";
 import { sendEmail } from "../utils/SendEmail.js";
-import { v2 as cloudinary } from "cloudinary";
+import { getCloudinary } from "../utils/Cloudinary.js";
 
 const getPublicIdFromUrl = (url) => {
   const urlParts = url.split("/");
@@ -38,7 +38,7 @@ export const deleteImages = async (photos) => {
   for (const photoUrl of photos) {
     const publicId = getPublicIdFromUrl(photoUrl);
 
-    const deleteResponse = await cloudinary.v2.uploader.destroy(publicId, { resource_type: "image" });
+    const deleteResponse = await getCloudinary().uploader.destroy(publicId, { resource_type: "image" });
     if (deleteResponse.result !== "ok") {
       throw new Error("Error deleting photo from Cloudinary.");
     }

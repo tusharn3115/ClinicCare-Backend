@@ -5,18 +5,14 @@ import Transaction from "../models/Transaction.model.js";
 import PatientTreatment from "../models/PatientTreatment.model.js";
 import User from "../models/User.model.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
-import { uploadOnCloudinary } from "../utils/Cloudinary.js";
-import { v2 as cloudinary } from "cloudinary";
+import { uploadOnCloudinary, getCloudinary } from "../utils/Cloudinary.js";
 
 import crypto from "crypto";
 import axios from "axios";
 
 import { sendEmail } from "../utils/SendEmail.js";
-cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-  api_key: process.env.CLOUDINARY_API_KEY,
-  api_secret: process.env.CLOUDINARY_API_SECRET,
-});
+
+
 import Service from "../models/Services.model.js";
 import moment from "moment-timezone";
 import Patient from "../models/Patient.model.js";
@@ -248,7 +244,7 @@ export const uploadFilesDocumentApi = asyncHandler(async (req, res) => {
       Object.keys(uploadedFiles).map(async (field) => {
         if (oldImageUrls[field]) {
           const publicId = getPublicIdFromUrl(oldImageUrls[field]); // Get the public ID from the URL
-          await cloudinary.uploader.destroy(publicId); // Delete image by public ID
+          await getCloudinary().uploader.destroy(publicId); // Delete image by public ID
         }
       })
     );
@@ -647,7 +643,7 @@ export const deleteClinicPhotoApi = asyncHandler(async (req, res) => {
     const publicId = getPublicIdFromUrl(photoUrl);
 
     // Delete the image from Cloudinary
-    const deleteResponse = await cloudinary.v2.uploader.destroy(publicId, { resource_type: "image" });
+    const deleteResponse = await getCloudinary().uploader.destroy(publicId, { resource_type: "image" });
     if (deleteResponse.result !== "ok") {
       return res.status(500).json({
         success: false,
@@ -846,7 +842,7 @@ export const deleteClinicApi = asyncHandler(async (req, res) => {
       for (const photoUrl of photos) {
         const publicId = getPublicIdFromUrl(photoUrl);
         try {
-          const deleteResponse = await cloudinary.uploader.destroy(publicId, { resource_type: "image" });
+          const deleteResponse = await getCloudinary().uploader.destroy(publicId, { resource_type: "image" });
         } catch (error) {
           console.error("Error during deletion:", error);
         }

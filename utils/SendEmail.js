@@ -1,25 +1,27 @@
-import nodemailer from "nodemailer";
+import { Resend } from "resend";
 
-const user = process.env.EMAIL_USER?.trim();
-const pass = process.env.EMAIL_PASS?.replace(/\s+/g, "");
+let resend;
 
-const transporter = nodemailer.createTransport({
-  host: "smtp.gmail.com",
-  port: 465,
-  secure: true,
-  auth: { user, pass },
-});
-
-transporter.verify((err) => {
-  if (err) console.error("SMTP verify failed:", err.message);
-  else console.log("SMTP ready as", user);
-});
+const getResendClient = () => {
+  if (!resend) {
+    resend = new Resend(process.env.RESEND_API_KEY);
+  }
+  return resend;
+};
 
 export const sendEmail = async (to, subject, html) => {
-  return transporter.sendMail({
-    from: `ClinicCare <${user}>`,
+  const client = getResendClient();
+  const { data, error } = await client.emails.send({
+    from: "ClinicCare <noreply@tushaar.me>",
     to,
     subject,
     html,
   });
+
+  if (error) {
+    console.error("Resend email error:", error);
+    throw new Error(error.message);
+  }
+
+  return data;
 };
