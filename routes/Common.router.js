@@ -7,6 +7,7 @@ import {
   getClinicDetailsByIdApi,
   getDoctorRatingsAllApi,
   getDoctorRatingsAllSortedApi,
+  getRecentRatingsApi,
   getDoctorsByCityTreatmentAndSpecialtyApi,
   getDoctorServicesByIdApi,
   getRandomOurDoctorApi,
@@ -79,6 +80,7 @@ router.route("/get-doctors-by-city-treatment-specialty/:city/:treatmentName/:spe
 
 router.route("/get-clinic-by-id/:id").get(getClinicDetailsByIdApi);
 router.route("/get-platform-stats").get(getTotalPlatformStatsApi);
+router.route("/get-recent-ratings").get(getRecentRatingsApi);
 
 // rating
 router.route("/get-rating-doctor-all/:doctorId").get(getDoctorRatingsAllApi);

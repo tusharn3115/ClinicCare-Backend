@@ -207,7 +207,8 @@ export const LoginApi = asyncHandler(async (req, res) => {
     if (role === "user" && !user.isVerified) {
       // Generate verification token
       const verificationToken = user.generateVerificationToken();
-      const verificationLink = `${process.env.FRONTEND_URL}/api/v1/user/verify-user-email?token=${verificationToken}`;
+      const backendUrl = (process.env.BACKEND_URL || "https://cliniccare-backend-wiuy.onrender.com").replace(/\/+$/, "");
+      const verificationLink = `${backendUrl}/api/v1/user/verify-user-email?token=${verificationToken}`;
 
       // Prepare and send verification email
       const emailContent = userVerificationTemplate(user.name, verificationLink, verificationToken);
@@ -1354,6 +1355,47 @@ export const getTotalPlatformStatsApi = asyncHandler(async (req, res) => {
   } catch (error) {
     console.error("Error calculating totals:", error);
     return res.status(500).json({ message: "An error occurred while calculating totals" });
+  }
+});
+
+export const getRecentRatingsApi = asyncHandler(async (req, res) => {
+  try {
+    const limit = Math.min(Math.max(Number(req.query.limit) || 9, 1), 30);
+
+    const ratings = await Rating.find({ comment: { $exists: true, $ne: "" } })
+      .sort({ updatedAt: -1 })
+      .limit(limit)
+      .populate({
+        path: "userId",
+        select: "name profileUrl",
+      })
+      .populate({
+        path: "doctorId",
+        select: "name specialization",
+      });
+
+    const formattedRatings = ratings.map((item) => ({
+      _id: item._id,
+      rating: item.rating,
+      comment: item.comment,
+      date: item.date,
+      userName: item.userId?.name || "Verified Patient",
+      profileUrl: item.userId?.profileUrl || "",
+      doctorName: item.doctorId?.name || "",
+      specialization: item.doctorId?.specialization || "",
+    }));
+
+    return res.status(200).json({
+      status: true,
+      message: "Recent ratings fetched successfully",
+      data: formattedRatings,
+    });
+  } catch (error) {
+    console.error("Error fetching recent ratings:", error);
+    return res.status(500).json({
+      status: false,
+      message: "Internal server error",
+    });
   }
 });
 

@@ -65,6 +65,12 @@ const userSchema = new mongoose.Schema(
     profileUrl: {
       type: String,
     },
+    otp: {
+      type: String,
+    },
+    expiredOtpAt: {
+      type: Date,
+    },
     tokenVersion: { type: Number, default: 0 },
     lastActiveAt: {
       type: Date,
@@ -95,6 +101,16 @@ userSchema.pre("save", async function (next) {
 
 userSchema.methods.generateVerificationToken = function () {
   return jwt.sign({ id: this._id }, process.env.JWT_SECRET, { expiresIn: "1h" });
+};
+
+userSchema.methods.generateOtp = function () {
+  this.otp = Math.floor(100000 + Math.random() * 900000).toString();
+  this.expiredOtpAt = new Date(Date.now() + 15 * 60 * 1000);
+};
+
+userSchema.methods.verifyOtp = function (otp) {
+  const now = new Date();
+  return this.otp === otp && now < this.expiredOtpAt;
 };
 
 const User = mongoose.model("User", userSchema);
