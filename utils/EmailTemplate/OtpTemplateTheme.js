@@ -1,919 +1,204 @@
-export const adminLoginOtpSendTemplate = (otp, email) => {
-  return `
-        <!DOCTYPE html>
-        <html>
-          <head>
-            <style>
-              body {
-                font-family: Arial, sans-serif;
-                background-color: #f4f7fa;
-                margin: 0;
-                padding: 0;
-              }
-              .container {
-                background-color: #ffffff;
-                margin: 0 auto;
-                padding: 40px 20px;
-                border-radius: 8px;
-                box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-                max-width: 600px;
-                text-align: center;
-              }
-              h1 {
-                color: #333333;
-                font-size: 28px;
-                margin-bottom: 20px;
-                font-weight: bold;
-              }
-              p {
-                color: #666666;
-                font-size: 16px;
-                margin-bottom: 20px;
-              }
-              .otp {
-                font-size: 24px;
-                color: #28a745;
-                font-weight: bold;
-                margin: 20px 0;
-              }
-              .footer {
-                margin-top: 20px;
-                font-size: 14px;
-                color: #aaaaaa;
-              }
-              .footer a {
-                color: #0062cc;
-                text-decoration: none;
-              }
-              .footer a:hover {
-                text-decoration: underline;
-              }
-              .logo {
-                margin: 20px 0;
-              }
-            </style>
-          </head>
-          <body>
-            <div class="container">
-              <h1>Welcome to Clinic Care!</h1>
-              <p>Your OTP for account verification is below:</p>
-              <div class="otp">${otp}</div>
-              <p>Please enter this OTP within the next 15 minutes to verify your admin account.</p>
-              <p class="footer">This email is meant for ${email}</p>
-            </div>
-          </body>
-        </html>
-      `;
-};
+import {
+  BRAND_COLORS,
+  renderButton,
+  renderEmailLayout,
+  renderFallbackLink,
+  renderInfoBox,
+  renderKeyValueTable,
+  renderOtpBox,
+  renderParagraph,
+  renderSectionTitle,
+} from "./emailLayout.js";
 
-export const adminLoginPermissionTemplate = (name, permission, email) => {
-  return `
-    <!DOCTYPE html>
-    <html>
-      <head>
-        <style>
-          body {
-            font-family: Arial, sans-serif;
-            background-color: #f4f7fa;
-            margin: 0;
-            padding: 0;
-          }
-          .container {
-            background-color: #ffffff;
-            margin: 0 auto;
-            padding: 40px 20px;
-            border-radius: 8px;
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-            max-width: 600px;
-            text-align: center;
-          }
-          h1 {
-            color: #333333;
-            font-size: 28px;
-            margin-bottom: 20px;
-            font-weight: bold;
-          }
-          p {
-            color: #666666;
-            font-size: 16px;
-            margin-bottom: 20px;
-          }
-          .permissions {
-            font-size: 18px;
-            color: #17a2b8;
-            font-weight: bold;
-            margin: 20px 0;
-          }
-          .footer {
-            margin-top: 20px;
-            font-size: 14px;
-            color: #aaaaaa;
-          }
-          .footer a {
-            color: #0062cc;
-            text-decoration: none;
-          }
-          .footer a:hover {
-            text-decoration: underline;
-          }
-          .button {
-            display: inline-block;
-            padding: 12px 24px;
-            font-size: 16px;
-            color: #ffffff;
-            background-color: #28a745;
-            border-radius: 4px;
-            text-decoration: none;
-            margin-top: 20px;
-          }
-          .logo {
-            margin: 20px 0;
-          }
-        </style>
-      </head>
-      <body>
-        <div class="container">
-          <h1>Hello ${name},</h1>
-          <p>Congratulations! You have been granted admin access on Clinic Care.</p>
-          <p>You now have the following permissions:</p>
-          <div class="permissions">${permission}</div>
-          <p>To log in and start managing Clinic Care, click the button below:</p>
-          <a href="https://clinic-care-three.vercel.app/auth/login" class="button">Log In to Clinic Care</a>
-          <p class="footer">If you did not request this access or have any questions, please contact support.</p>
-       <p class="footer">This email is meant for ${email}</p>
-          </div>
-      </body>
-    </html>
-  `;
-};
+export const adminLoginOtpSendTemplate = (otp, email) =>
+  renderEmailLayout({
+    badge: "Admin Verification",
+    title: "Verify Your Admin Account",
+    bodyHtml: `
+      ${renderParagraph("Use the one-time verification code below to complete your admin verification.")}
+      ${renderOtpBox(otp, BRAND_COLORS.primary)}
+      ${renderParagraph("This code expires in <strong>15 minutes</strong>. Do not share it with anyone.", "center", "0")}
+    `,
+    footerNote: `This email was sent to ${email}.`,
+  });
 
-export const forgotPasswordOtpTemplate = (otp, email) => {
-  return `
-        <!DOCTYPE html>
-        <html>
-          <head>
-            <style>
-              body {
-                font-family: Arial, sans-serif;
-                background-color: #f4f7fa;
-                margin: 0;
-                padding: 0;
-              }
-              .container {
-                background-color: #ffffff;
-                margin: 0 auto;
-                padding: 40px 20px;
-                border-radius: 8px;
-                box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-                max-width: 600px;
-                text-align: center;
-              }
-              h1 {
-                color: #333333;
-                font-size: 28px;
-                margin-bottom: 20px;
-                font-weight: bold;
-              }
-              p {
-                color: #666666;
-                font-size: 16px;
-                margin-bottom: 20px;
-              }
-              .otp {
-                font-size: 24px;
-                color: #dc3545;
-                font-weight: bold;
-                margin: 20px 0;
-              }
-              .footer {
-                margin-top: 20px;
-                font-size: 14px;
-                color: #aaaaaa;
-              }
-              .footer a {
-                color: #0062cc;
-                text-decoration: none;
-              }
-              .footer a:hover {
-                text-decoration: underline;
-              }
-              .logo {
-                margin: 20px 0;
-              }
-            </style>
-          </head>
-          <body>
-            <div class="container">
-              <h1>Password Reset Request</h1>
-              <p>We received a request to reset the password for your account.</p>
-              <p>Your OTP for resetting your password is below:</p>
-              <div class="otp">${otp}</div>
-              <p>Please enter this OTP within the next 15 minutes to reset your password.</p>
-              <p>If you did not request this password reset, please ignore this email.</p>
-              <p class="footer">This email is meant for ${email}</p>
-            </div>
-          </body>
-        </html>
-      `;
-};
+export const adminLoginPermissionTemplate = (name, permission, email) =>
+  renderEmailLayout({
+    badge: "Admin Access",
+    title: `Welcome, ${name}!`,
+    bodyHtml: `
+      ${renderParagraph("Your administrator access on ClinicCare has been activated with the following permission level:")}
+      ${renderInfoBox(`<strong>Assigned Permission:</strong> <span style="text-transform:capitalize;color:${BRAND_COLORS.primary};font-weight:700;">${permission}</span>`)}
+      ${renderParagraph("Click below to sign in to your admin dashboard.")}
+      ${renderButton("Log In to ClinicCare", "https://clinic-care-three.vercel.app/auth/login")}
+    `,
+    footerNote: `This email was sent to ${email}. If you didn't expect this access, contact support.`,
+  });
 
-export const passwordChangeConfirmationTemplate = (email) => {
-  return `
-        <!DOCTYPE html>
-        <html>
-          <head>
-            <style>
-              body {
-                font-family: Arial, sans-serif;
-                background-color: #f4f7fa;
-                margin: 0;
-                padding: 0;
-              }
-              .container {
-                background-color: #ffffff;
-                margin: 0 auto;
-                padding: 40px 20px;
-                border-radius: 8px;
-                box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-                max-width: 600px;
-                text-align: center;
-              }
-              h1 {
-                color: #333333;
-                font-size: 28px;
-                margin-bottom: 20px;
-                font-weight: bold;
-              }
-              p {
-                color: #666666;
-                font-size: 16px;
-                margin-bottom: 20px;
-              }
-              .success {
-                font-size: 24px;
-                color: #28a745;
-                font-weight: bold;
-                margin: 20px 0;
-              }
-              .footer {
-                margin-top: 20px;
-                font-size: 14px;
-                color: #aaaaaa;
-              }
-              .footer a {
-                color: #0062cc;
-                text-decoration: none;
-              }
-              .footer a:hover {
-                text-decoration: underline;
-              }
-              .logo {
-                margin: 20px 0;
-              }
-            </style>
-          </head>
-          <body>
-            <div class="container">
-              <h1>Password Changed Successfully!</h1>
-              <p>Your password has been reset successfully.</p>
-              <div class="success">Success!</div>
-              <p>If you did not initiate this change, please contact our support team immediately.</p>
-              <p class="footer">This email is meant for ${email}</p>
-            </div>
-          </body>
-        </html>
-      `;
-};
+export const forgotPasswordOtpTemplate = (otp, email) =>
+  renderEmailLayout({
+    badge: "Password Reset",
+    title: "Reset Your Password",
+    bodyHtml: `
+      ${renderParagraph("We received a request to reset your ClinicCare password. Enter this 6-digit code to continue:")}
+      ${renderOtpBox(otp, BRAND_COLORS.danger)}
+      ${renderParagraph("This code expires in <strong>15 minutes</strong>. If you didn&apos;t request a reset, you can safely ignore this email.", "center", "0")}
+    `,
+    footerNote: `This email was sent to ${email}.`,
+  });
 
-export const loginOtpTemplate = (otp, email) => {
-  return `
-        <!DOCTYPE html>
-        <html>
-          <head>
-            <style>
-              body {
-                font-family: Arial, sans-serif;
-                background-color: #f4f7fa;
-                margin: 0;
-                padding: 0;
-              }
-              .container {
-                background-color: #ffffff;
-                margin: 0 auto;
-                padding: 40px 20px;
-                border-radius: 8px;
-                box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-                max-width: 600px;
-                text-align: center;
-              }
-              h1 {
-                color: #333333;
-                font-size: 28px;
-                margin-bottom: 20px;
-                font-weight: bold;
-              }
-              p {
-                color: #666666;
-                font-size: 16px;
-                margin-bottom: 20px;
-              }
-              .otp {
-                font-size: 24px;
-                color: #28a745;
-                font-weight: bold;
-                margin: 20px 0;
-              }
-              .footer {
-                margin-top: 20px;
-                font-size: 14px;
-                color: #aaaaaa;
-              }
-              .footer a {
-                color: #0062cc;
-                text-decoration: none;
-              }
-              .footer a:hover {
-                text-decoration: underline;
-              }
-              .logo {
-                margin: 20px 0;
-              }
-            </style>
-          </head>
-          <body>
-            <div class="container">
-              <h1>Login OTP Request</h1>
-              <p>We received a request to log into your account.</p>
-              <p>Your OTP for logging in is below:</p>
-              <div class="otp">${otp}</div>
-              <p>Please enter this OTP within the next 15 minutes to access your account.</p>
-              <p>If you did not request this login, please ignore this email.</p>
-              <p class="footer">This email is meant for ${email}</p>
-            </div>
-          </body>
-        </html>
-      `;
-};
+export const passwordChangeConfirmationTemplate = (email) =>
+  renderEmailLayout({
+    badge: "Security Update",
+    title: "Password Changed Successfully",
+    headerBg: BRAND_COLORS.success,
+    bodyHtml: `
+      ${renderParagraph("Your ClinicCare account password has been updated successfully.")}
+      ${renderInfoBox("If you did not make this change, please contact our support team immediately to secure your account.", "#fecaca", "#fef2f2")}
+      ${renderButton("Sign In to Your Account", "https://clinic-care-three.vercel.app/auth/login", BRAND_COLORS.primary)}
+    `,
+    footerNote: `This email was sent to ${email}.`,
+  });
 
-export const doctorAccountCreateTemplate = (name, email, password) => {
-  return `
-        <!DOCTYPE html>
-        <html>
-          <head>
-            <style>
-              body {
-                font-family: Arial, sans-serif;
-                background-color: #f4f7fa;
-                margin: 0;
-                padding: 0;
-              }
-              .container {
-                background-color: #ffffff;
-                margin: 0 auto;
-                padding: 40px 20px;
-                border-radius: 8px;
-                box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-                max-width: 600px;
-                text-align: center;
-              }
-              h1 {
-                color: #333333;
-                font-size: 28px;
-                margin-bottom: 20px;
-                font-weight: bold;
-              }
-              p {
-                color: #666666;
-                font-size: 16px;
-                margin-bottom: 20px;
-              }
-              .credentials {
-                font-size: 20px;
-                color: #007bff;
-                font-weight: bold;
-                margin: 20px 0;
-              }
-              .password {
-                color: #d9534f; /* Different color for the password */
-                font-weight: bold;
-              }
-              .footer {
-                margin-top: 20px;
-                font-size: 14px;
-                color: #aaaaaa;
-              }
-              .footer a {
-                color: #0062cc;
-                text-decoration: none;
-              }
-              .footer a:hover {
-                text-decoration: underline;
-              }
-            </style>
-          </head>
-          <body>
-            <div class="container">
-              <h1>Welcome to clinicCare!</h1>
-              <p>Dear ${name},</p>
-              <p>Your account has been successfully created on clinicCare. Below are your login credentials:</p>
-              <div class="credentials">
-                <p>Email: ${email}</p>
-                <p>Password: <span class="password">${password}</span></p>
-              </div>
-              <p>Please change your password after logging in to keep your account secure.</p>
-              <p>If you have any questions, feel free to reach out to our support team.</p>
-              <p class="footer">This email is intended for ${email}. Thank you for joining clinicCare!</p>
-            </div>
-          </body>
-        </html>
-      `;
-};
+export const loginOtpTemplate = (otp, email) =>
+  renderEmailLayout({
+    badge: "Login Verification",
+    title: "Your Login OTP Code",
+    bodyHtml: `
+      ${renderParagraph("Use the one-time code below to sign in to your ClinicCare account:")}
+      ${renderOtpBox(otp, BRAND_COLORS.primary)}
+      ${renderParagraph("This code expires in <strong>15 minutes</strong>. Never share your OTP with anyone.", "center", "0")}
+    `,
+    footerNote: `This email was sent to ${email}. If you didn&apos;t try to sign in, ignore this email.`,
+  });
 
-export const completedDoctorAccountTemplate = (name, email) => {
-  return `
-    <!DOCTYPE html>
-    <html>
-      <head>
-        <style>
-          body {
-            font-family: Arial, sans-serif;
-            background-color: #f4f7fa;
-            margin: 0;
-            padding: 0;
-          }
-          .container {
-            background-color: #ffffff;
-            margin: 0 auto;
-            padding: 40px 20px;
-            border-radius: 8px;
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-            max-width: 600px;
-            text-align: center;
-          }
-          h1 {
-            color: #333333;
-            font-size: 28px;
-            margin-bottom: 20px;
-            font-weight: bold;
-          }
-          p {
-            color: #666666;
-            font-size: 16px;
-            margin-bottom: 20px;
-          }
-          .footer {
-            margin-top: 20px;
-            font-size: 14px;
-            color: #aaaaaa;
-          }
-          .footer a {
-            color: #0062cc;
-            text-decoration: none;
-          }
-          .footer a:hover {
-            text-decoration: underline;
-          }
-        </style>
-      </head>
-      <body>
-        <div class="container">
-          <h1>Congratulations, ${name}!</h1>
-          <p>Your application has been successfully completed.</p>
-          <p>You are now eligible to serve your services on the <strong>clinicCare</strong> platform.</p>
-          <p>We are excited to have you on board!</p>
-          <p>If you have any questions, feel free to reach out to our support team.</p>
-          <p class="footer">This email is intended for ${email}. Thank you for joining clinicCare!</p>
-        </div>
-      </body>
-    </html>
-  `;
-};
+export const doctorAccountCreateTemplate = (name, email, password) =>
+  renderEmailLayout({
+    badge: "Doctor Onboarding",
+    title: "Welcome to ClinicCare!",
+    bodyHtml: `
+      ${renderParagraph(`Dear Dr. ${name}, your ClinicCare account has been created. Use these credentials to sign in:`)}
+      ${renderKeyValueTable([
+        ["Email", email],
+        ["Temporary Password", `<span style="font-family:monospace;font-weight:700;color:${BRAND_COLORS.danger};">${password}</span>`],
+      ])}
+      ${renderParagraph("Please change your password after your first login to keep your account secure.")}
+      ${renderButton("Sign In to Portal", "https://clinic-care-three.vercel.app/auth/login")}
+    `,
+    footerNote: `This email was sent to ${email}.`,
+  });
 
-export const rejectedDoctorAccountTemplate = (name, email, reason) => {
-  return `
-    <!DOCTYPE html>
-    <html>
-      <head>
-        <style>
-          body {
-            font-family: Arial, sans-serif;
-            background-color: #f4f7fa;
-            margin: 0;
-            padding: 0;
-          }
-          .container {
-            background-color: #ffffff;
-            margin: 0 auto;
-            padding: 40px 20px;
-            border-radius: 8px;
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-            max-width: 600px;
-            text-align: center;
-          }
-          h1 {
-            color: #d9534f; /* Red color for rejection */
-            font-size: 28px;
-            margin-bottom: 20px;
-            font-weight: bold;
-          }
-          p {
-            color: #666666;
-            font-size: 16px;
-            margin-bottom: 20px;
-          }
-          .footer {
-            margin-top: 20px;
-            font-size: 14px;
-            color: #aaaaaa;
-          }
-          .footer a {
-            color: #0062cc;
-            text-decoration: none;
-          }
-          .footer a:hover {
-            text-decoration: underline;
-          }
-        </style>
-      </head>
-      <body>
-        <div class="container">
-          <h1>Application Rejected</h1>
-          <p>Dear ${name},</p>
-          <p>We regret to inform you that your application has been rejected.</p>
-          <p><strong>Reason:</strong> ${reason}</p>
-          <p>You can re-upload your documents for review. Please ensure that all required documents meet our guidelines.</p>
-          <p>If you have any questions, feel free to reach out to our support team.</p>
-          <p class="footer">This email is intended for ${email}. Thank you for your interest in clinicCare!</p>
-        </div>
-      </body>
-    </html>
-  `;
-};
+export const completedDoctorAccountTemplate = (name, email) =>
+  renderEmailLayout({
+    badge: "Verification Approved",
+    title: `Congratulations, Dr. ${name}!`,
+    headerBg: BRAND_COLORS.success,
+    bodyHtml: `
+      ${renderParagraph("Your doctor application has been verified and approved. You can now add clinics, manage services, and accept appointments on ClinicCare.")}
+      ${renderButton("Open Doctor Dashboard", "https://clinic-care-three.vercel.app/auth/login", BRAND_COLORS.success)}
+    `,
+    footerNote: `This email was sent to ${email}. Thank you for joining ClinicCare!`,
+  });
 
-export const bannedDoctorAccountTemplate = (name, reason, email) => {
-  return `
-    <!DOCTYPE html>
-    <html>
-      <head>
-        <style>
-          body {
-            font-family: Arial, sans-serif;
-            background-color: #f4f7fa;
-            margin: 0;
-            padding: 0;
-          }
-          .container {
-            background-color: #ffffff;
-            margin: 0 auto;
-            padding: 40px 20px;
-            border-radius: 8px;
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-            max-width: 600px;
-            text-align: center;
-          }
-          h1 {
-            color: #333333;
-            font-size: 28px;
-            margin-bottom: 20px;
-            font-weight: bold;
-          }
-          p {
-            color: #666666;
-            font-size: 16px;
-            margin-bottom: 20px;
-          }
-          .footer {
-            margin-top: 20px;
-            font-size: 14px;
-            color: #aaaaaa;
-          }
-          .footer a {
-            color: #0062cc;
-            text-decoration: none;
-          }
-          .footer a:hover {
-            text-decoration: underline;
-          }
-        </style>
-      </head>
-      <body>
-        <div class="container">
-          <h1>Account Banned Notification</h1>
-          <p>Dear ${name},</p>
-          <p>We regret to inform you that your account on the <strong>clinicCare</strong> platform has been banned.</p>
-          <p><strong>Reason for ban:</strong> ${reason}</p>
-          <p>If you believe this is a mistake, please contact our support team for further assistance.</p>
-          <p>Thank you for your understanding.</p>
-          <p class="footer">This email is intended for ${email}. We appreciate your cooperation.</p>
-        </div>
-      </body>
-    </html>
-  `;
-};
+export const rejectedDoctorAccountTemplate = (name, email, reason) =>
+  renderEmailLayout({
+    badge: "Application Update",
+    title: "Application Needs Changes",
+    headerBg: BRAND_COLORS.danger,
+    bodyHtml: `
+      ${renderParagraph(`Dear Dr. ${name}, we could not approve your verification application at this time.`)}
+      ${renderInfoBox(`<strong>Reason:</strong> ${reason}`, "#fecaca", "#fef2f2")}
+      ${renderParagraph("You can update and re-upload your documents for another review from your account.")}
+      ${renderButton("Review Application", "https://clinic-care-three.vercel.app/auth/login", BRAND_COLORS.primary)}
+    `,
+    footerNote: `This email was sent to ${email}.`,
+  });
 
-export const userVerificationTemplate = (name, verificationLink, token) => {
-  return `
-    <!DOCTYPE html>
-    <html>
-      <head>
-        <style>
-          body {
-            font-family: Arial, sans-serif;
-            background-color: #f4f7fa;
-            margin: 0;
-            padding: 0;
-          }
-          .container {
-            background-color: #ffffff;
-            margin: 0 auto;
-            padding: 40px 20px;
-            border-radius: 8px;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-            max-width: 600px;
-            text-align: center;
-          }
-          h1 {
-            color: #333333;
-            font-size: 28px;
-            margin-bottom: 20px;
-            font-weight: bold;
-          }
-          p {
-            color: #666666;
-            font-size: 16px;
-            margin-bottom: 20px;
-            line-height: 1.5;
-          }
-          .button {
-            display: inline-block;
-            padding: 12px 24px;
-            font-size: 16px;
-            color: #ffffff; /* Text color */
-            background-color: #28a745; /* Button background color */
-            border-radius: 4px;
-            text-decoration: none; /* Remove underline */
-            margin-top: 20px;
-            transition: background-color 0.3s;
-          }
-          .button:hover {
-            background-color: #218838; /* Darker shade on hover */
-          }
-          .footer {
-            margin-top: 20px;
-            font-size: 14px;
-            color: #aaaaaa;
-          }
-          .token {
-            background-color: #e9ecef;
-            padding: 10px;
-            border-radius: 4px;
-            font-family: monospace;
-            color: #333;
-            margin: 20px 0;
-            display: inline-block;
-            word-break: break-all;
-          }
-        </style>
-      </head>
-      <body>
-        <div class="container">
-          <h1>Hello ${name},</h1>
-          <p>Thank you for registering with Clinic Care!</p>
-          <p>Please click the button below to verify your email address:</p>
-          <a href="${verificationLink}" class="button">Verify Email Address</a>
-          <p>Or paste this URL into your browser:</p>
-          <p class="token">${verificationLink}</p>
-          <p>Verification Token: <strong class="token">${token}</strong></p>
-          <p class="footer">If you did not create an account, please ignore this email.</p>
-        </div>
-      </body>
-    </html>
-  `;
-};
+export const bannedDoctorAccountTemplate = (name, reason, email) =>
+  renderEmailLayout({
+    badge: "Account Status",
+    title: "Account Suspended",
+    headerBg: BRAND_COLORS.danger,
+    bodyHtml: `
+      ${renderParagraph(`Dear Dr. ${name}, your ClinicCare account has been suspended.`)}
+      ${renderInfoBox(`<strong>Reason:</strong> ${reason}`, "#fecaca", "#fef2f2")}
+      ${renderParagraph("If you believe this is a mistake, please reach out to our support team for assistance.", "center", "0")}
+    `,
+    footerNote: `This email was sent to ${email}.`,
+  });
 
-export const appointmentConfirmationTemplate = (savedAppointment, username, appointmentNumber, clinicData, doctorName, merchantTransactionId) => {
-  return `
-    <!DOCTYPE html>
-    <html>
-      <head>
-        <style>
-          body {
-            font-family: Arial, sans-serif;
-            background-color: #f4f7fa;
-            margin: 0;
-            padding: 0;
-          }
-          .container {
-            background-color: #ffffff;
-            margin: 0 auto;
-            padding: 40px 20px;
-            border-radius: 8px;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-            max-width: 600px;
-            text-align: center;
-          }
-          h1 {
-            color: #333333;
-            font-size: 28px;
-            margin-bottom: 20px;
-            font-weight: bold;
-          }
-          p {
-            color: #666666;
-            font-size: 16px;
-            margin-bottom: 20px;
-            line-height: 1.5;
-          }
-          .button {
-            display: inline-block;
-            padding: 12px 24px;
-            font-size: 16px;
-            color: #ffffff;
-            background-color: #007bff;
-            border-radius: 4px;
-            text-decoration: none;
-            margin-top: 20px;
-            transition: background-color 0.3s;
-          }
-          .button:hover {
-            background-color: #0056b3;
-          }
-          .footer {
-            margin-top: 20px;
-            font-size: 14px;
-            color: #aaaaaa;
-          }
-          table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 20px;
-          }
-          table, th, td {
-            border: 1px solid #dddddd;
-            text-align: left;
-            padding: 8px;
-          }
-          th {
-            background-color: #f8f9fa;
-          }
-        </style>
-      </head>
-      <body>
-        <div class="container">
-          <h1>Appointment Confirmation</h1>
-          <p>Hello ${username},</p>
-          <p>We are excited to confirm your appointment with Dr. ${doctorName} at ${clinicData.name}.</p>
-          <p><strong>Appointment Number:</strong> ${appointmentNumber}</p>
-          <p><strong>Transaction Number:</strong> ${merchantTransactionId}</p>
-          <p><strong>Appointment Details:</strong></p>
-          <table>
-            <tr>
-              <th>Treatment Name</th>
-              <td>${savedAppointment.service.treatmentName}</td>
-            </tr>
-            <tr>
-              <th>Specialty</th>
-              <td>${savedAppointment.service.specialty}</td>
-            </tr>
-            <tr>
-              <th>Appointment Date</th>
-              <td>${savedAppointment.appointmentDate}</td>
-            </tr>
-            <tr>
-              <th>Appointment Time</th>
-              <td>${savedAppointment.appointmentTime}</td>
-            </tr>
-            <tr>
-              <th>Fees</th>
-              <td>₹${savedAppointment.service.fees}</td>
-            </tr>
-            <tr>
-              <th>Platform Fee</th>
-              <td>₹${savedAppointment.service.platformFee}</td>
-            </tr>
-            <tr>
-              <th>Grand Total</th>
-              <td>₹${savedAppointment.service.fees + savedAppointment.service.platformFee}</td>
-            </tr>
-          </table>
-          <p><strong>Clinic Address:</strong></p>
-          <p>${clinicData.address}</p>
-          <p>Click the button below to view the clinic's location on Google Maps:</p>
-          <a href="https://www.google.com/maps?q=${clinicData.lat},${clinicData.long}" class="button" target="_blank">View Clinic Location</a>
-          <p class="footer">If you did not book this appointment, please ignore this email.</p>
-        </div>
-      </body>
-    </html>
-  `;
-};
+export const userVerificationTemplate = (name, verificationLink) =>
+  renderEmailLayout({
+    badge: "Email Verification",
+    title: `Welcome, ${name || "there"}!`,
+    bodyHtml: `
+      ${renderParagraph("Thanks for creating your ClinicCare account. Confirm your email address below to activate your account and start booking appointments.")}
+      ${renderButton("Verify Email Address", verificationLink)}
+      ${renderParagraph("This verification link will expire in <strong>1 hour</strong>.", "center", "0")}
+      ${renderFallbackLink("Button not working?", verificationLink)}
+    `,
+    footerNote: "If you didn't create a ClinicCare account, you can safely ignore this email.",
+  });
 
-export const transactionFailedTemplate = (AppointmentTemp, username, doctorName, merchantTransactionId) => {
-  return `
-    <!DOCTYPE html>
-    <html>
-      <head>
-        <style>
-          body {
-            font-family: Arial, sans-serif;
-            background-color: #f4f7fa;
-            margin: 0;
-            padding: 0;
-          }
-          .container {
-            background-color: #ffffff;
-            margin: 0 auto;
-            padding: 40px 20px;
-            border-radius: 8px;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-            max-width: 600px;
-            text-align: center;
-          }
-          h1 {
-            color: #e74c3c;
-            font-size: 28px;
-            margin-bottom: 20px;
-            font-weight: bold;
-          }
-          p {
-            color: #666666;
-            font-size: 16px;
-            margin-bottom: 20px;
-            line-height: 1.5;
-          }
-          .button {
-            display: inline-block;
-            padding: 12px 24px;
-            font-size: 16px;
-            color: #ffffff; /* Text color */
-            background-color: #ff4747; /* Button background color */
-            border-radius: 4px;
-            text-decoration: none; /* Remove underline */
-            margin-top: 20px;
-            transition: background-color 0.3s;
-          }
-          .button:hover {
-            background-color: #e04e4e; /* Darker shade on hover */
-          }
-          .footer {
-            margin-top: 20px;
-            font-size: 14px;
-            color: #aaaaaa;
-          }
-          table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 20px;
-          }
-          table, th, td {
-            border: 1px solid #dddddd;
-            text-align: left;
-            padding: 8px;
-          }
-          th {
-            background-color: #f8f9fa;
-          }
-        </style>
-      </head>
-      <body>
-        <div class="container">
-          <h1>Transaction Failed</h1>
-          <p>Hello ${username},</p>
-          <p>We regret to inform you that your payment for the appointment with Dr. ${doctorName} could not be processed successfully.</p>
-                   <p><strong>Transaction Number:</strong> ${merchantTransactionId}</p>
-          <p><strong>Appointment Details:</strong></p>
-          <table>
-            <tr>
-              <th>Treatment Name</th>
-              <td>${AppointmentTemp.service.treatmentName}</td>
-            </tr>
-            <tr>
-              <th>Specialty</th>
-              <td>${AppointmentTemp.service.specialty}</td>
-            </tr>
-            <tr>
-              <th>Appointment Date</th>
-              <td>${AppointmentTemp.appointmentDate}</td>
-            </tr>
-            <tr>
-              <th>Appointment Time</th>
-              <td>${AppointmentTemp.appointmentTime}</td>
-            </tr>
-            <tr>
-              <th>Fees</th>
-              <td>₹${AppointmentTemp.service.fees}</td>
-            </tr>
-            <tr>
-              <th>Platform Fee</th>
-              <td>₹${AppointmentTemp.service.platformFee}</td>
-            </tr>
-            <tr>
-              <th>Grand Total</th>
-              <td>₹${AppointmentTemp.service.fees + AppointmentTemp.service.platformFee}</td>
-            </tr>
-          </table>
-          <p>If you have any questions or would like assistance, please contact our support team.</p>
-        </div>
-      </body>
-    </html>
-  `;
-};
+export const appointmentConfirmationTemplate = (
+  savedAppointment,
+  username,
+  appointmentNumber,
+  clinicData,
+  doctorName,
+  merchantTransactionId
+) =>
+  renderEmailLayout({
+    badge: "Appointment Confirmed",
+    title: "Booking Confirmed",
+    headerBg: BRAND_COLORS.success,
+    maxWidth: 600,
+    bodyHtml: `
+      ${renderParagraph(`Hello ${username}, your appointment with <strong>Dr. ${doctorName}</strong> at <strong>${clinicData.name}</strong> is confirmed.`)}
+      ${renderSectionTitle("Appointment Summary")}
+      ${renderKeyValueTable([
+        ["Appointment No.", appointmentNumber],
+        ["Transaction ID", merchantTransactionId],
+        ["Treatment", savedAppointment.service.treatmentName],
+        ["Specialty", savedAppointment.service.specialty],
+        ["Date", savedAppointment.appointmentDate],
+        ["Time", savedAppointment.appointmentTime],
+        ["Consultation Fee", `₹${savedAppointment.service.fees}`],
+        ["Platform Fee", `₹${savedAppointment.service.platformFee}`],
+        ["Grand Total", `<strong>₹${savedAppointment.service.fees + savedAppointment.service.platformFee}</strong>`],
+      ])}
+      ${renderSectionTitle("Clinic Address")}
+      ${renderInfoBox(clinicData.address || "Available in your appointment details")}
+      ${renderButton("View Clinic on Maps", `https://www.google.com/maps?q=${clinicData.lat},${clinicData.long}`, BRAND_COLORS.primary)}
+    `,
+    footerNote: "If you did not book this appointment, please contact our support team.",
+  });
+
+export const transactionFailedTemplate = (
+  AppointmentTemp,
+  username,
+  doctorName,
+  merchantTransactionId
+) =>
+  renderEmailLayout({
+    badge: "Payment Update",
+    title: "Transaction Failed",
+    headerBg: BRAND_COLORS.danger,
+    maxWidth: 600,
+    bodyHtml: `
+      ${renderParagraph(`Hello ${username}, we could not process your payment for the appointment with <strong>Dr. ${doctorName}</strong>.`)}
+      ${renderSectionTitle("Transaction & Appointment Details")}
+      ${renderKeyValueTable([
+        ["Transaction ID", merchantTransactionId],
+        ["Treatment", AppointmentTemp.service.treatmentName],
+        ["Specialty", AppointmentTemp.service.specialty],
+        ["Date", AppointmentTemp.appointmentDate],
+        ["Time", AppointmentTemp.appointmentTime],
+        ["Consultation Fee", `₹${AppointmentTemp.service.fees}`],
+        ["Platform Fee", `₹${AppointmentTemp.service.platformFee}`],
+        ["Grand Total", `<strong>₹${AppointmentTemp.service.fees + AppointmentTemp.service.platformFee}</strong>`],
+      ])}
+      ${renderParagraph("No amount has been confirmed for this booking. You can try booking again from your account.", "center", "0")}
+    `,
+    footerNote: "If any amount was debited, it will be reviewed by our support team.",
+  });

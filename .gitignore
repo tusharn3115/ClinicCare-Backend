@@ -9,7 +9,6 @@ yarn-debug.log*
 yarn-error.log*
 
 # Environment variables
-.env
 
 # Directory for deployment
 build/
@@ -24,7 +23,6 @@ Thumbs.db
 
 # Debugger configurations
 .idea/
-.vscode/
 *.swp
 
 # Coverage directory used by testing frameworks
@@ -37,6 +35,5 @@ temp/
 *.tmp
 
 # Local environment and secret files
-.env.local
 .env.*.local
-.env
+config.bat

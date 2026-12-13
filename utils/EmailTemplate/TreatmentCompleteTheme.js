@@ -1,609 +1,194 @@
-export const appointmentCompletedTemplate = (data) => {
-  const dob = data.user.dob ? new Date(data.user.dob) : null;
-  const dobString = dob ? dob.toISOString().split("T")[0] : "N/A"; // Default if no dob is available
+import {
+  BRAND_COLORS,
+  renderButton,
+  renderEmailLayout,
+  renderKeyValueTable,
+  renderParagraph,
+  renderSectionTitle,
+} from "./emailLayout.js";
 
-  const followUpDate = data.treatmentDetails.followUpDate ? new Date(data.treatmentDetails.followUpDate) : null;
-  const followUpDateString = followUpDate ? followUpDate.toISOString().split("T")[0] : "N/A"; // Default if no follow-up date
-
-  const testPrescribed = Array.isArray(data.treatmentDetails.testPrescribed) ? data.treatmentDetails.testPrescribed : [];
+const renderMedicationsTable = (medications = []) => {
+  if (!Array.isArray(medications) || medications.length === 0) {
+    return renderKeyValueTable([["Medications", "No medications prescribed"]]);
+  }
 
   return `
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <style>
-            body {
-              font-family: Arial, sans-serif;
-              background-color: #f4f7fa;
-              margin: 0;
-              padding: 0;
-            }
-            .container {
-              background-color: #ffffff;
-              margin: 0 auto;
-              padding: 40px 20px;
-              border-radius: 8px;
-              box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-              max-width: 600px;
-              text-align: center;
-            }
-            h1 {
-              color: #2273ce;
-              font-size: 28px;
-              margin-bottom: 20px;
-              font-weight: bold;
-            }
-            p {
-              color: #666666;
-              font-size: 16px;
-              margin-bottom: 20px;
-              line-height: 1.5;
-            }
-            .button {
-              display: inline-block;
-              padding: 12px 24px;
-              font-size: 16px;
-              color: #ffffff;
-              background-color: #2273ce;
-              border-radius: 4px;
-              text-decoration: none;
-              margin-top: 20px;
-              transition: background-color 0.3s;
-            }
-            .button:hover {
-              background-color: #2273ce;
-            }
-            .footer {
-              margin-top: 20px;
-              font-size: 14px;
-              color: #aaaaaa;
-            }
-            table {
-              width: 100%;
-              border-collapse: collapse;
-              margin-top: 20px;
-            }
-            table, th, td {
-              border: 1px solid #dddddd;
-              text-align: left;
-              padding: 8px;
-            }
-            th {
-              background-color: #f8f9fa;
-            }
-            .section-title {
-              background-color: #2273ce;
-              color: #ffffff;
-              padding: 10px;
-              font-size: 16px;
-              font-weight: bold;
-              margin-top: 30px;
-              text-align: left;
-            }
-            .thanks-message {
-              margin-top: 40px;
-              font-size: 18px;
-              color: #2273ce;
-              font-weight: bold;
-              text-align: center;
-              padding: 10px 0;
-            }
-       
-      .button.rate {
-    color: white; /* Ensure the text inside the button is white */
-    text-decoration: none; /* Remove underline if any */
-  }
-  .button.rate:hover {
-    background-color: #1d65b9; /* Make the hover color darker if needed */
-  }
-          </style>
-        </head>
-        <body>
-          <div class="container">
-            <h1>Appointment Completed Successfully</h1>
-            <p>Hello ${data.user.name},</p>
-            <p>We are pleased to inform you that your appointment with Dr. ${data.doctor.name} has been completed successfully.</p>
-  
-            <div class="section-title">Patient Information</div>
-            <table>
-              <tr>
-                <th>Name</th>
-                <td>${data.user.name}</td>
-              </tr>
-              <tr>
-                <th>Birthday</th>
-                <td>${dobString}</td>
-              </tr>
-              <tr>
-                <th>Gender</th>
-                <td>${data.user.gender || "N/A"}</td>
-              </tr>
-              <tr>
-                <th>Email</th>
-                <td>${data.user.email || "N/A"}</td>
-              </tr>
-              <tr>
-                <th>Phone</th>
-                <td>${data.user.mobile || "N/A"}</td>
-              </tr>
-            </table>
-  
-            <div class="section-title">Appointment Details</div>
-            <table>
-              <tr>
-                <th>Appointment Number</th>
-                <td>${data.appointment.appointmentNumber || "N/A"}</td>
-              </tr>
-              <tr>
-                <th>Date</th>
-                <td>${data.appointment.appointmentDate || "N/A"}</td>
-              </tr>
-              <tr>
-                <th>Time</th>
-                <td>${data.appointment.appointmentTime || "N/A"}</td>
-              </tr>
-              <tr>
-                <th>Treatment</th>
-                <td>${data.appointment.service.treatmentName || "N/A"}</td>
-              </tr>
-              <tr>
-                <th>Specialty</th>
-                <td>${data.appointment.service.specialty || "N/A"}</td>
-              </tr>
-            </table>
-  
-            <div class="section-title">Medications Prescribed</div>
-            <table>
-              <tr>
-                <th>Medicine Name</th>
-                <th>Dose</th>
-                <th>Routine</th>
-                <th>Duration</th>
-              </tr>
-              ${data.treatmentDetails.medications
-                .map(
-                  (med) => `  
-                <tr>
-                  <td>${med.name || "N/A"}</td>
-                  <td>${med.dose || "N/A"}</td>
-                  <td>${med.routine || "N/A"}</td>
-                  <td>${med.duration || "N/A"} days</td>
-                </tr>
-              `
-                )
-                .join("")}
-            </table>
-  
-            <div class="section-title">Tests Prescribed</div>
-            <table>
-              <tr>
-                <th>Test Name</th>
-              </tr>
-              ${
-                testPrescribed.length > 0
-                  ? testPrescribed
-                      .map(
-                        (test) => `  
-                <tr>
-                  <td>${test || "N/A"}</td>
-                </tr>
-              `
-                      )
-                      .join("")
-                  : "<tr><td>No tests prescribed</td></tr>"
-              }
-            </table>
-  
-            <div class="section-title">Transaction Details</div>
-            <table>
-              <tr>
-                <th>Transaction ID</th>
-                <td>${data.transactionDetails.txnId || "N/A"}</td>
-              </tr>
-              <tr>
-                <th>Status</th>
-                <td>${data.transactionDetails.methodRes?.data?.state || "N/A"}</td>
-              </tr>
-              <tr>
-                <th>Amount</th>
-                <td>₹${(data.transactionDetails.amount / 100).toFixed(2) || "0.00"}</td>
-              </tr>
-              <tr>
-                <th>Payment Method</th>
-                <td>${data.transactionDetails.paymentMethod || "N/A"}</td>
-              </tr>
-            </table>
-  
-            <div class="section-title">Payment Details</div>
-            <table>
-              <tr>
-                <th>Fees</th>
-                <td>₹${data.appointment.service.fees || 0}</td>
-              </tr>
-              <tr>
-                <th>Platform Fee</th>
-                <td>₹${data.appointment.service.platformFee || 0}</td>
-              </tr>
-              <tr>
-                <th>Total Amount</th>
-                <td>₹${data.appointment.service.fees + data.appointment.service.platformFee || 0}</td>
-              </tr>
-            </table>
-  
-            <div class="section-title">Disease Name and Symptoms</div>
-            <table>
-              <tr>
-                <th>Disease Name</th>
-                <td>${data.treatmentDetails.diseaseName || "N/A"}</td>
-              </tr>
-              <tr>
-                <th>Symptoms</th>
-                <td>${data.treatmentDetails.symptoms || "N/A"}</td>
-              </tr>
-            </table>
-  
-            <div class="section-title">Follow-up Details</div>
-            <table>
-              <tr>
-                <th>Follow-up Date</th>
-                <td>${followUpDateString}</td>
-              </tr>
-              <tr>
-                <th>Notes</th>
-                <td>${data.treatmentDetails.notes || "N/A"}</td>
-              </tr>
-            </table>
-  
-            <div class="thanks-message">
-              <p>Thank you for choosing our services. We wish you a speedy recovery!</p>
-              <p>Please don't forget to rate Dr. ${data.doctor.name}. Click the link below to provide your feedback:</p>
-              <a href="https://clinic-care-three.vercel.app/user/doctor-rating/${data.doctorId}" class="button rate" target="_blank">Rate Doctor</a>
-            </div>
-          </div>
-        </body>
-      </html>
-    `;
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border:1px solid ${BRAND_COLORS.border};border-radius:10px;overflow:hidden;border-collapse:separate;margin:0 0 12px 0;">
+      <tr>
+        <th style="padding:10px 12px;font-size:12px;font-weight:700;color:${BRAND_COLORS.subtle};background-color:${BRAND_COLORS.surface};border-bottom:1px solid ${BRAND_COLORS.border};text-align:left;">Medicine</th>
+        <th style="padding:10px 12px;font-size:12px;font-weight:700;color:${BRAND_COLORS.subtle};background-color:${BRAND_COLORS.surface};border-bottom:1px solid ${BRAND_COLORS.border};text-align:left;">Dose</th>
+        <th style="padding:10px 12px;font-size:12px;font-weight:700;color:${BRAND_COLORS.subtle};background-color:${BRAND_COLORS.surface};border-bottom:1px solid ${BRAND_COLORS.border};text-align:left;">Routine</th>
+        <th style="padding:10px 12px;font-size:12px;font-weight:700;color:${BRAND_COLORS.subtle};background-color:${BRAND_COLORS.surface};border-bottom:1px solid ${BRAND_COLORS.border};text-align:left;">Duration</th>
+      </tr>
+      ${medications
+        .map(
+          (med, idx) => `
+        <tr>
+          <td style="padding:9px 12px;font-size:12px;color:${BRAND_COLORS.text};border-bottom:${idx === medications.length - 1 ? "none" : `1px solid ${BRAND_COLORS.border}`};text-align:left;">${med.name || "N/A"}</td>
+          <td style="padding:9px 12px;font-size:12px;color:${BRAND_COLORS.text};border-bottom:${idx === medications.length - 1 ? "none" : `1px solid ${BRAND_COLORS.border}`};text-align:left;">${med.dose || "N/A"}</td>
+          <td style="padding:9px 12px;font-size:12px;color:${BRAND_COLORS.text};border-bottom:${idx === medications.length - 1 ? "none" : `1px solid ${BRAND_COLORS.border}`};text-align:left;">${med.routine || "N/A"}</td>
+          <td style="padding:9px 12px;font-size:12px;color:${BRAND_COLORS.text};border-bottom:${idx === medications.length - 1 ? "none" : `1px solid ${BRAND_COLORS.border}`};text-align:left;">${med.duration || "N/A"} days</td>
+        </tr>
+      `
+        )
+        .join("")}
+    </table>
+  `;
+};
+
+export const appointmentCompletedTemplate = (data) => {
+  const dob = data.user.dob ? new Date(data.user.dob) : null;
+  const dobString = dob ? dob.toISOString().split("T")[0] : "N/A";
+
+  const followUpDate = data.treatmentDetails.followUpDate
+    ? new Date(data.treatmentDetails.followUpDate)
+    : null;
+  const followUpDateString = followUpDate
+    ? followUpDate.toISOString().split("T")[0]
+    : "N/A";
+
+  const testPrescribed = Array.isArray(data.treatmentDetails.testPrescribed)
+    ? data.treatmentDetails.testPrescribed
+    : [];
+
+  return renderEmailLayout({
+    badge: "Consultation Summary",
+    title: "Appointment Completed",
+    headerBg: BRAND_COLORS.primary,
+    maxWidth: 620,
+    bodyHtml: `
+      ${renderParagraph(`Hello ${data.user.name}, your appointment with <strong>Dr. ${data.doctor.name}</strong> has been completed successfully.`)}
+
+      ${renderSectionTitle("Patient Information")}
+      ${renderKeyValueTable([
+        ["Name", data.user.name || "N/A"],
+        ["Date of Birth", dobString],
+        ["Gender", data.user.gender || "N/A"],
+        ["Email", data.user.email || "N/A"],
+        ["Phone", data.user.mobile || "N/A"],
+      ])}
+
+      ${renderSectionTitle("Appointment Details")}
+      ${renderKeyValueTable([
+        ["Appointment No.", data.appointment.appointmentNumber || "N/A"],
+        ["Date", data.appointment.appointmentDate || "N/A"],
+        ["Time", data.appointment.appointmentTime || "N/A"],
+        ["Treatment", data.appointment.service.treatmentName || "N/A"],
+        ["Specialty", data.appointment.service.specialty || "N/A"],
+      ])}
+
+      ${renderSectionTitle("Diagnosis & Symptoms")}
+      ${renderKeyValueTable([
+        ["Disease / Diagnosis", data.treatmentDetails.diseaseName || "N/A"],
+        ["Symptoms", data.treatmentDetails.symptoms || "N/A"],
+      ])}
+
+      ${renderSectionTitle("Medications Prescribed")}
+      ${renderMedicationsTable(data.treatmentDetails.medications)}
+
+      ${renderSectionTitle("Tests Prescribed")}
+      ${renderKeyValueTable(
+        testPrescribed.length > 0
+          ? testPrescribed.map((test, idx) => [`Test ${idx + 1}`, test || "N/A"])
+          : [["Tests", "No tests prescribed"]]
+      )}
+
+      ${renderSectionTitle("Follow-up Details")}
+      ${renderKeyValueTable([
+        ["Follow-up Date", followUpDateString],
+        ["Notes", data.treatmentDetails.notes || "N/A"],
+      ])}
+
+      ${renderSectionTitle("Payment Summary")}
+      ${renderKeyValueTable([
+        ["Transaction ID", data.transactionDetails.txnId || "N/A"],
+        ["Status", data.transactionDetails.methodRes?.data?.state || "N/A"],
+        ["Payment Method", data.transactionDetails.paymentMethod || "N/A"],
+        ["Fees", `₹${data.appointment.service.fees || 0}`],
+        ["Platform Fee", `₹${data.appointment.service.platformFee || 0}`],
+        ["Total Paid", `<strong>₹${(data.appointment.service.fees || 0) + (data.appointment.service.platformFee || 0)}</strong>`],
+      ])}
+
+      ${renderParagraph(`We wish you a speedy recovery! Please share your feedback for <strong>Dr. ${data.doctor.name}</strong>.`)}
+      ${renderButton("Rate Your Doctor", `https://clinic-care-three.vercel.app/user/doctor-rating/${data.doctorId}`)}
+    `,
+    footerNote: "Thank you for trusting ClinicCare with your healthcare.",
+  });
 };
 
 export const appointmentRejectTemplate = (data) => {
-
   const dob = data.treatment.userId.dob ? new Date(data.treatment.userId.dob) : null;
   const dobString = dob ? dob.toISOString().split("T")[0] : "N/A";
-
-  // Extract appointment details from AppData
   const appointment = data.AppData;
-  const transaction = data.treatment.transactionId; // Updated to use data.treatment.transactionId
+  const transaction = data.treatment.transactionId;
   const doctor = data.AppData.doctorId;
 
-  return `
-        <!DOCTYPE html>
-        <html>
-          <head>
-            <style>
-              body {
-                font-family: Arial, sans-serif;
-                background-color: #f4f7fa;
-                margin: 0;
-                padding: 0;
-              }
-              .container {
-                background-color: #ffffff;
-                margin: 0 auto;
-                padding: 40px 20px;
-                border-radius: 8px;
-                box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-                max-width: 600px;
-                text-align: center;
-              }
-              h1 {
-                color: #e74c3c;
-                font-size: 28px;
-                margin-bottom: 20px;
-                font-weight: bold;
-              }
-              p {
-                color: #666666;
-                font-size: 16px;
-                margin-bottom: 20px;
-                line-height: 1.5;
-              }
-              .button {
-                display: inline-block;
-                padding: 12px 24px;
-                font-size: 16px;
-                color: #ffffff;
-                background-color: #e74c3c;
-                border-radius: 4px;
-                text-decoration: none;
-                margin-top: 20px;
-                transition: background-color 0.3s;
-              }
-              .button:hover {
-                background-color: #c0392b;
-              }
-              .footer {
-                margin-top: 20px;
-                font-size: 14px;
-                color: #aaaaaa;
-              }
-              table {
-                width: 100%;
-                border-collapse: collapse;
-                margin-top: 20px;
-              }
-              table, th, td {
-                border: 1px solid #dddddd;
-                text-align: left;
-                padding: 8px;
-              }
-              th {
-                background-color: #f8f9fa;
-              }
-              .section-title {
-                background-color: #e74c3c;
-                color: #ffffff;
-                padding: 10px;
-                font-size: 16px;
-                font-weight: bold;
-                margin-top: 30px;
-                text-align: left;
-              }
-              .thanks-message {
-                margin-top: 40px;
-                font-size: 18px;
-                color: #e74c3c;
-                font-weight: bold;
-                text-align: center;
-                padding: 10px 0;
-              }
-            </style>
-          </head>
-          <body>
-            <div class="container">
-              <h1>Appointment Rejected</h1>
-              <p>Hello ${data.treatment.userId.name},</p>
-              <p>We regret to inform you that your appointment with Dr. ${doctor.name} scheduled for ${appointment.appointmentDate} has been rejected.</p>
-    
-              <div class="section-title">Patient Information</div>
-              <table>
-                <tr>
-                  <th>Name</th>
-                  <td>${data.treatment.userId.name}</td>
-                </tr>
-                <tr>
-                  <th>Birthday</th>
-                  <td>${dobString}</td>
-                </tr>
-                <tr>
-                  <th>Gender</th>
-                  <td>${data.treatment.userId.gender || "N/A"}</td>
-                </tr>
-                <tr>
-                  <th>Email</th>
-                  <td>${data.treatment.userId.email || "N/A"}</td>
-                </tr>
-                <tr>
-                  <th>Phone</th>
-                  <td>${data.treatment.userId.mobile || "N/A"}</td>
-                </tr>
-              </table>
-    
-              <div class="section-title">Appointment Details</div>
-              <table>
-                <tr>
-                  <th>Appointment Number</th>
-                  <td>${appointment.appointmentNumber || "N/A"}</td>
-                </tr>
-                <tr>
-                  <th>Date</th>
-                  <td>${appointment.appointmentDate || "N/A"}</td>
-                </tr>
-                <tr>
-                  <th>Time</th>
-                  <td>${appointment.appointmentTime || "N/A"}</td>
-                </tr>
-                <tr>
-                  <th>Treatment</th>
-                  <td>${appointment.service.treatmentName || "N/A"}</td>
-                </tr>
-                <tr>
-                  <th>Specialty</th>
-                  <td>${appointment.service.specialty || "N/A"}</td>
-                </tr>
-              </table>
-  
-              <div class="section-title">Transaction Details</div>
-              <table>
-                <tr>
-                  <th>Transaction ID</th>
-                  <td>${transaction.txnId || "N/A"}</td> <!-- Updated to use data.treatment.transactionId -->
-                </tr>
-                <tr>
-                  <th>Status</th>
-                  <td>${transaction.methodRes?.data?.state || "N/A"}</td> <!-- Updated to use data.treatment.transactionId -->
-                </tr>
-                <tr>
-                  <th>Amount</th>
-                 <td>₹${(transaction.amount / 100).toFixed(2) || "0.00"}</td> <!-- Updated to use data.treatment.transactionId -->
-                </tr>
-                <tr>
-                  <th>Payment Method</th>
-                  <td>${transaction.paymentMethod || "N/A"}</td> <!-- Updated to use data.treatment.transactionId -->
-                </tr>
-              </table>
-    
-              <div class="section-title">Payment Details</div>
-              <table>
-                <tr>
-                  <th>Fees</th>
-                  <td>₹${appointment.service.fees || 0}</td>
-                </tr>
-                <tr>
-                  <th>Platform Fee</th>
-                  <td>₹${appointment.service.platformFee || 0}</td>
-                </tr>
-                <tr>
-                  <th>Total Amount</th>
-                  <td>₹${appointment.service.fees + appointment.service.platformFee || 0}</td>
-                </tr>
-              </table>
-    
-              <div class="thanks-message">
-                <p>Thank you for choosing our services. If you have any questions or need further assistance, feel free to contact us.</p>
-              </div>
-            </div>
-          </body>
-        </html>
-    `;
+  return renderEmailLayout({
+    badge: "Appointment Update",
+    title: "Appointment Rejected",
+    headerBg: BRAND_COLORS.danger,
+    maxWidth: 620,
+    bodyHtml: `
+      ${renderParagraph(`Hello ${data.treatment.userId.name}, we regret to inform you that your appointment with <strong>Dr. ${doctor.name}</strong> on <strong>${appointment.appointmentDate}</strong> has been rejected.`)}
+
+      ${renderSectionTitle("Patient Information")}
+      ${renderKeyValueTable([
+        ["Name", data.treatment.userId.name || "N/A"],
+        ["Date of Birth", dobString],
+        ["Gender", data.treatment.userId.gender || "N/A"],
+        ["Email", data.treatment.userId.email || "N/A"],
+        ["Phone", data.treatment.userId.mobile || "N/A"],
+      ])}
+
+      ${renderSectionTitle("Appointment Details")}
+      ${renderKeyValueTable([
+        ["Appointment No.", appointment.appointmentNumber || "N/A"],
+        ["Date", appointment.appointmentDate || "N/A"],
+        ["Time", appointment.appointmentTime || "N/A"],
+        ["Treatment", appointment.service.treatmentName || "N/A"],
+        ["Specialty", appointment.service.specialty || "N/A"],
+      ])}
+
+      ${renderSectionTitle("Transaction & Payment")}
+      ${renderKeyValueTable([
+        ["Transaction ID", transaction.txnId || "N/A"],
+        ["Status", transaction.methodRes?.data?.state || "N/A"],
+        ["Amount", `₹${transaction.amount ? (transaction.amount / 100).toFixed(2) : "0.00"}`],
+        ["Payment Method", transaction.paymentMethod || "N/A"],
+        ["Total Amount", `<strong>₹${(appointment.service.fees || 0) + (appointment.service.platformFee || 0)}</strong>`],
+      ])}
+
+      ${renderParagraph("If you have any questions regarding this update or refund, please contact our support team.", "center", "0")}
+    `,
+    footerNote: "Thank you for choosing ClinicCare.",
+  });
 };
 
 export const sendPaymentUrlTemplate = (data) => {
   const appointment = data.AppData;
   const doctor = data.AppData.doctorId;
 
-  const emailTemplate = `
-    <!DOCTYPE html>
-    <html>
-      <head>
-        <style>
-          body {
-            font-family: Arial, sans-serif;
-            background-color: #f4f7fa;
-            margin: 0;
-            padding: 0;
-          }
-          .container {
-            background-color: #ffffff;
-            margin: 0 auto;
-            padding: 40px 20px;
-            border-radius: 8px;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-            max-width: 600px;
-            text-align: center;
-          }
-          h1 {
-            color: #27ae60;
-            font-size: 28px;
-            margin-bottom: 20px;
-            font-weight: bold;
-          }
-          p {
-            color: #666666;
-            font-size: 16px;
-            margin-bottom: 20px;
-            line-height: 1.5;
-          }
-          .button {
-            display: inline-block;
-            padding: 12px 24px;
-            font-size: 16px;
-            color: #ffffff;
-            background-color: #27ae60;
-            border-radius: 4px;
-            text-decoration: none;
-            margin-top: 20px;
-            transition: background-color 0.3s;
-          }
-          .button:hover {
-            background-color: #2ecc71;
-          }
-          .footer {
-            margin-top: 20px;
-            font-size: 14px;
-            color: #aaaaaa;
-          }
-          table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 20px;
-          }
-          table, th, td {
-            border: 1px solid #dddddd;
-            text-align: left;
-            padding: 8px;
-          }
-          th {
-            background-color: #f8f9fa;
-          }
-          .section-title {
-            background-color: #27ae60;
-            color: #ffffff;
-            padding: 10px;
-            font-size: 16px;
-            font-weight: bold;
-            margin-top: 30px;
-            text-align: left;
-          }
-          .thanks-message {
-            margin-top: 40px;
-            font-size: 18px;
-            color: #27ae60;
-            font-weight: bold;
-            text-align: center;
-            padding: 10px 0;
-          }
+  return renderEmailLayout({
+    badge: "Payment Request",
+    title: "Complete Your Payment",
+    headerBg: BRAND_COLORS.success,
+    maxWidth: 600,
+    bodyHtml: `
+      ${renderParagraph(`Hello ${data.treatment.userId.name}, your appointment with <strong>Dr. ${doctor.name}</strong> has been created. Complete the payment below to confirm your consultation.`)}
 
-          .button {
-    display: inline-block;
-    padding: 12px 24px;
-    font-size: 16px;
-    color: #ffffff; /* Ensure the text inside the button is white */
-    background-color: #27ae60;
-    border-radius: 4px;
-    text-decoration: none;
-    margin-top: 20px;
-    transition: background-color 0.3s;
-  }
-  .button:hover {
-    background-color: #2ecc71;
-  }
-        </style>
-      </head>
-      <body>
-        <div class="container">
-          <h1>Pay For Appointment Fee</h1>
-          <p>Hello ${data.treatment.userId.name},</p>
-          <p>Your appointment with Dr. ${doctor.name} has been successfully booked. Please find the payment details below to confirm your appointment.</p>
+      ${renderSectionTitle("Appointment Details")}
+      ${renderKeyValueTable([
+        ["Service", appointment.service.treatmentName || "N/A"],
+        ["Doctor", doctor.name ? `Dr. ${doctor.name}` : "N/A"],
+        ["Clinic", appointment.clinicName || "N/A"],
+        ["Consultation Fee", `₹${appointment.service.fees || 0}`],
+        ["Platform Fee", `₹${appointment.service.platformFee || 0}`],
+        ["Total Due", `<strong>₹${(appointment.service.fees || 0) + (appointment.service.platformFee || 0)}</strong>`],
+      ])}
 
-          <div class="section-title">Appointment Details</div>
-          <table>
-            <tr>
-              <th>Service</th>
-              <td>${appointment.service.treatmentName || "N/A"}</td>
-            </tr>
-            <tr>
-              <th>Doctor</th>
-              <td>${doctor.name || "N/A"}</td>
-            </tr>
-            <tr>
-              <th>Clinic</th>
-              <td>${appointment.clinicName || "N/A"}</td>
-            </tr>
-            <tr>
-              <th>Fees</th>
-              <td>₹${appointment.service.fees || 0}</td>
-            </tr>
-            <tr>
-              <th>Platform Fee</th>
-              <td>₹${appointment.service.platformFee || 0}</td>
-            </tr>
-            <tr>
-              <th>Total</th>
-              <td>₹${appointment.service.fees + appointment.service.platformFee || 0}</td>
-            </tr>
-          </table>
-
-          <p>Please pay the amount for the fees so that Dr. ${doctor.name} can provide you with the necessary medication.</p>
-
-          <a href="${data.paymentUrl}" class="button">Pay Now</a>
-
-          <div class="footer">
-            <p>If you do not belong to this booking, please ignore this email.</p>
-          </div>
-        </div>
-      </body>
-    </html>
-  `;
-
-  return emailTemplate;
+      ${renderButton("Pay Now", data.paymentUrl, BRAND_COLORS.success)}
+      ${renderParagraph("If you didn&apos;t make this booking, you can safely ignore this email.", "center", "0")}
+    `,
+    footerNote: "Secure payment link generated by ClinicCare.",
+  });
 };
